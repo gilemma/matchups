@@ -111,6 +111,37 @@ test("a deleted bot is hidden from others and can come back", async () => {
   assert.equal((await owner("bot", {id: "bot1", edited: bot.edited, deleted: false})).status, 409); // name now taken
 });
 
+test("a forgotten password can be reset by email", async () => {
+  const pass = "battery staple", bo = browser(), other = browser();
+  const link = async email => { mail[email] = ""; assert.deepEqual(await other("forgot", {email}), {status: 200}); return mail[email]; };
+  await other("enter", {name: "Bo", password: pass}); assert.equal((await other("me")).email, "bo@example.com");
+  assert.equal(await link("nobody@example.com"), ""); // same answer, no email
+  assert.equal(await link("f2@example.com"), ""); // invited, but hasn't joined
+  const code = await link("BO@example.com".toLowerCase());
+  assert.equal((await bo("reset", {code, password: "short"})).status, 400); // the link still works after this
+  assert.equal((await bo("enter", {create: true, name: "Zed", password: pass, invite: code})).status, 403); // it isn't an invitation
+  assert.equal((await bo("reset", {code, password: "a whole new one"})).player, "Bo");
+  assert.equal((await bo("reset", {code, password: "and another one"})).status, 403);
+  assert.equal((await bo("me")).player, "Bo"); assert.equal((await other("me")).player, null); // signed out elsewhere
+  assert.equal((await other("enter", {name: "Bo", password: pass})).status, 403);
+  assert.equal((await other("enter", {name: "Bo", password: "a whole new one"})).player, "Bo");
+});
+
+test("the first account can add an address, and change it", async () => {
+  const password = "correct horse", ada = browser(); await ada("enter", {name: "Ada", password});
+  assert.equal((await stranger("email", {email: "ada@example.com", password})).status, 401);
+  assert.equal((await ada("email", {email: "ada@example.com", password: "a wrong guess"})).status, 403);
+  assert.equal((await ada("email", {email: "bo@example.com", password})).status, 409); // someone's
+  assert.equal((await ada("email", {email: "f2@example.com", password})).status, 409); // invited
+  assert.equal((await ada("email", {email: "ada@example.com", password})).email, "ada@example.com");
+  assert.equal((await ada("invite", {email: "ada@example.com"})).status, 409);
+  await stranger("forgot", {email: "ada@example.com"}); const old = mail["ada@example.com"]; assert.ok(old);
+  assert.equal((await ada("email", {email: "new@example.com", password})).status, 200);
+  assert.equal((await stranger("reset", {code: old, password: "let me in please"})).status, 403); // the old address no longer counts
+  await stranger("forgot", {email: "new@example.com"});
+  assert.equal((await stranger("reset", {code: mail["new@example.com"], password})).player, "Ada");
+});
+
 // Last, because it moves the storage to a new, empty site.
 test("two first accounts at once make only one owner", async () => {
   await site.stop(); await open();

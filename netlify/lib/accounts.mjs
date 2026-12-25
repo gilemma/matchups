@@ -1,11 +1,12 @@
 // Accounts and saved bots, kept in Netlify's file storage (Blobs).
 //
-//   people/<player>              name and scrambled password
+//   people/<player>              name, scrambled password and email address
 //   sessions/<scrambled token>   who is signed in on one browser
 //   bots/<player>/<bot>          a bot as it is now, deleted ones included
 //   old/<player>/<bot>/<time>    every earlier version of its code, never removed
 //   settings                     the owner
 //   invites/..., opened/...      see invites.mjs
+//   emails/...                   see reset.mjs
 //   ladder/...                   see ladder.mjs
 
 import {createHash, randomBytes, scrypt, timingSafeEqual} from "node:crypto";
@@ -13,6 +14,7 @@ import {promisify} from "node:util";
 import {getStore} from "@netlify/blobs";
 import {cancelInvite, invitesBy, openInvite, sendInvite} from "./invites.mjs";
 import {ladderFor} from "./ladder.mjs";
+import {forgot, reset, setEmail} from "./reset.mjs";
 
 const DAY = 864e5, SESSION_DAYS = 90, MAX_CODE = 100_000, MAX_BODY = 400_000, MAX_BOTS = 200;
 const COOKIE = "onitama";
@@ -40,23 +42,38 @@ const tokenIn = request => request.headers.get("cookie")?.match(new RegExp(`(?:^
 
 async function playerFrom(request) {
   const token = tokenIn(request), session = token && await read("sessions/" + scramble(token));
-  return session && session.until > Date.now() ? read("people/" + session.player) : null;
+  const person = session && session.until > Date.now() ? await read("people/" + session.player) : null;
+  // A reset password signs out every browser that was signed in before it.
+  return person && session.until - SESSION_DAYS * DAY >= (person.since || 0) ? person : null;
 }
 export const signedIn = async request => await playerFrom(request) || refuse(401, "Sign in first.");
 
-async function startSession(person) {
+export async function startSession(person) {
   const token = randomBytes(32).toString("hex");
   await files().setJSON("sessions/" + scramble(token), {player: keyOf(person.name), until: Date.now() + SESSION_DAYS * DAY});
   return cookie(token, SESSION_DAYS * 86400);
 }
 
+export const goodPassword = password => {
+  if (typeof password !== "string" || password.length < 8) refuse(400, "Use at least 8 characters for the password.");
+  if (password.length > 200) refuse(400, "Use at most 200 characters for the password.");
+};
+export async function scramblePassword(password) {
+  const salt = randomBytes(16).toString("hex");
+  return {salt, hash: (await stretch(password, salt, 64)).toString("hex")};
+}
+export async function checkPassword(person, password) {
+  // Do the slow step either way, so the time taken doesn't show which names exist.
+  const given = await stretch(password, person?.salt || "nobody", 64);
+  return !!person && timingSafeEqual(given, Buffer.from(person.hash, "hex"));
+}
+
 async function signUp(name, password, invite) {
   if (!/^[a-z0-9][a-z0-9 _-]{0,18}[a-z0-9]$/i.test(name)) refuse(400, "Use 2 to 20 letters and numbers for your name.");
-  if (password.length < 8) refuse(400, "Use at least 8 characters for the password.");
+  goodPassword(password);
   const settings = await read("settings");
   const invited = settings && await openInvite(invite);
-  const salt = randomBytes(16).toString("hex");
-  const person = {name, salt, hash: (await stretch(password, salt, 64)).toString("hex"), joined: Date.now(), ...(invited ? {invitedBy: invited.by} : {})};
+  const person = {name, ...await scramblePassword(password), joined: Date.now(), ...(invited ? {invitedBy: invited.by, email: invited.email} : {})};
   const {modified} = await files().setJSON("people/" + keyOf(name), person, {onlyIfNew: true});
   if (!modified) refuse(409, "Someone already has that name. If it's you, sign in instead.");
   try {
@@ -69,9 +86,7 @@ async function signUp(name, password, invite) {
 
 async function signIn(name, password) {
   const person = await read("people/" + keyOf(name));
-  // Do the slow step either way, so the time taken doesn't show which names exist.
-  const given = await stretch(password, person?.salt || "nobody", 64);
-  if (!person || !timingSafeEqual(given, Buffer.from(person.hash, "hex"))) refuse(403, "That name and password don't match.");
+  if (!await checkPassword(person, password)) refuse(403, "That name and password don't match.");
   return person;
 }
 
@@ -90,12 +105,12 @@ async function leave(request) {
 
 // ---- What a browser sees when it opens the site ---------------------------------------------
 // Other players' bots are named, never shown: their code and reasons are their author's secret.
-async function overview(person) {
+export async function overview(person) {
   const settings = await read("settings");
   if (!person) return {player: null, empty: !settings};
   const me = keyOf(person.name), everyone = await under("bots/");
   return {
-    player: person.name, bots: everyone.filter(b => b.player === me).sort((a, b) => a.made - b.made),
+    player: person.name, email: person.email, bots: everyone.filter(b => b.player === me).sort((a, b) => a.made - b.made),
     others: everyone.filter(b => b.player !== me && !b.deleted).map(b => ({name: b.name, by: b.by, edited: b.edited})).sort((a, b) => b.edited - a.edited),
     ladder: await ladderFor(me, everyone),
     invites: await invitesBy(me),
@@ -162,6 +177,10 @@ export async function respond(action, request, fromPage = true) {
 
 const ACTIONS = {
   "GET /api/me": async request => answer(await overview(await playerFrom(request))),
+  "POST /api/enter": enter,
+  "POST /api/forgot": forgot,
+  "POST /api/reset": reset,
+  "POST /api/email": setEmail,
   "POST /api/leave": leave,
   "POST /api/invite": sendInvite,
   "POST /api/invite/cancel": cancelInvite,

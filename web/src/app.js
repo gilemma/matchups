@@ -108,7 +108,7 @@ function route() {
   const [page, ...rest] = h.split("-"), id = rest.join("-");
   if (page === "new" || (page === "edit" && find(id))) { openEditor(page === "new" ? null : find(id)); show("edit"); }
   else if (page === "ladder" && account) { drawLadder(); show("ladder"); freshLadder(); }
-  else if (page === "account" && server) { drawAccount(); show("account"); }
+  else if (page === "account" && server) { forgetting = false; drawAccount(); show("account"); }
   else if (page === "invite" && account) { $("invite-said").innerHTML = ""; drawInvites(); show("invite"); }
   else if (page === "tutorial") { drawTutorial(+id); show("tutorial"); }
   else if (page === "test") { openTest(id); show("test"); }
@@ -303,43 +303,67 @@ function drawLadder() {
 }
 
 // ---- Account ------------------------------------------------------------------------------
-// An invitation email opens the site with a code after the #. It goes straight out of the
-// address bar, so that nobody passes it on by copying the address.
-let ticket = null;
+// Emailed links open the site with a code after the #. It goes straight out of the address bar,
+// so that nobody passes it on by copying the address.
+let ticket = null; // {kind: "invite" or "recovery", code}
+let forgetting = false;
 function takeTicket() {
-  const code = location.hash.match(/^#invite_token=([\w-]+)/)?.[1]; if (!code) return;
-  ticket = code; history.replaceState(null, "", "#account");
+  const [, kind, code] = location.hash.match(/^#(invite|recovery)_token=([\w-]+)/) || []; if (!code) return;
+  ticket = {kind, code}; forgetting = false; history.replaceState(null, "", "#account");
 }
+const invited = () => ticket?.kind === "invite";
 function drawAccount(problem = "") {
   const box = $("account"), bad = problem && `<p class="bad-note" style="margin-top:12px">${esc(problem)}</p>`;
+  const secret = (label, fresh) => `<label class="lab" for="secret">${label}</label><input class="field" id="secret" name="password" type="password" autocomplete="${fresh ? "new-password" : "current-password"}" ${fresh ? 'minlength="8"' : ""} maxlength="200" required>`;
+  const address = (label, value = "") => `<label class="lab" for="mail">${label}</label><input class="field" id="mail" name="email" type="email" autocomplete="email" maxlength="254" value="${esc(value)}" required>`;
+  const form = (id, fields, button, back = "") => `<form id="${id}">${fields}<p style="margin-top:16px"><button class="btn">${button}</button></p></form><div role="status">${bad}</div>` + (back && `<p style="margin-top:20px"><button class="btn alt" id="switch">${back}</button></p>`);
+  if (ticket?.kind === "recovery") {
+    $("account-title").textContent = "Choose a new password";
+    box.innerHTML = form("reset", secret("New password", true) + `<p style="font-size:15px;margin-top:6px">At least 8 characters. This signs you out everywhere else.</p>`, "Save the password", "Cancel");
+    return;
+  }
   if (account) {
     const gone = account.bots.filter(b => b.deleted);
     $("account-title").textContent = account.player;
-    box.innerHTML = bad + (ticket ? `<p class="bad-note">You're already signed in on this browser. If the invitation is for someone else, sign out first and they can use it here.</p>` : "")
+    box.innerHTML = bad + (invited() ? `<p class="bad-note">You're already signed in on this browser. If the invitation is for someone else, sign out first and they can use it here.</p>` : "")
       + `<p class="opts"><button class="btn" id="leave">Sign out</button><a class="btn alt" href="#invite">Invite a friend</a></p>`
+      + `<div class="panel"><h2>If you forget your password</h2><p style="overflow-wrap:anywhere">${account.email ? `A link to reset it can be sent to <b>${esc(account.email)}</b>. Other players can't see this address.` : "Add your email address, so that you can be sent a link to reset it. Other players won't see it."}</p>`
+      + (account.email ? `<details><summary>Change the address</summary>` : "") + `<form id="email">${address(account.email ? "New email address" : "Your email address")}${secret("Your password")}<p style="margin-top:16px"><button class="btn">Save the address</button></p></form>` + (account.email ? "</details>" : "") + `<div role="status"></div></div>`
       + (gone.length ? `<h2 style="margin-top:32px">Deleted bots</h2><p>Only you can see these.</p>` + gone.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p>Deleted ${when(b.deleted)}</p><button class="btn alt" data-back="${b.id}">Bring it back</button></div>`).join("") : "");
     return;
   }
-  const make = !!(ticket || server.empty);
+  if (forgetting) {
+    $("account-title").textContent = "Reset your password";
+    box.innerHTML = form("forgot", `<p>Enter the email address on your account. If you were invited by email, it's that one.</p>` + address("Your email address"), "Send me a link", "Back to signing in");
+    return;
+  }
+  const make = !!(invited() || server.empty);
   $("account-title").textContent = make ? "Create an account" : "Sign in";
   box.innerHTML = (server.empty ? "<p>Nobody has an account yet. The first one owns the site and can invite others.</p>" : "")
-    + `<form id="enter"><label class="lab" for="who">Your name</label><input class="field" id="who" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
-    <label class="lab" for="secret">Password</label><input class="field" id="secret" name="password" type="password" autocomplete="${make ? "new-password" : "current-password"}" ${make ? 'minlength="8"' : ""} maxlength="200" required>
-    ${make ? `<p style="font-size:15px;margin-top:6px">At least 8 characters. There's no way to reset it yet, so keep it somewhere safe. Other players will see your name.</p>` : ""}
-    <p style="margin-top:16px"><button class="btn">${make ? "Create the account" : "Sign in"}</button></p></form><div role="status">${bad}</div>`
+    + form("enter", `<label class="lab" for="who">Your name</label><input class="field" id="who" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>` + secret("Password", make)
+      + (make ? `<p style="font-size:15px;margin-top:6px">At least 8 characters. Other players will see your name.</p>` : ""), make ? "Create the account" : "Sign in")
     + (server.empty ? "" : make ? `<p style="margin-top:20px"><button class="btn alt" id="switch">I already have an account</button></p>`
-      : `<p style="margin-top:20px">New here? Accounts are by invitation. Ask someone who plays here to invite you, then open the link in the email.</p>`);
+      : `<p style="margin-top:20px"><button class="btn alt" id="forget">Forgot your password?</button></p><p style="margin-top:20px">New here? Accounts are by invitation. Ask someone who plays here to invite you, then open the link in the email.</p>`);
 }
 $("account").addEventListener("submit", async e => {
   e.preventDefault();
-  const button = e.target.querySelector("button"), make = !!(ticket || server.empty), name = $("who").value;
-  button.disabled = true;
-  try { welcome(await call("enter", {create: make, name, password: $("secret").value, invite: ticket})); ticket = null; location.hash = make ? "tutorial" : "bots"; }
-  catch (err) { button.disabled = false; $("account").querySelector("[role=status]").innerHTML = `<p class="bad-note">${esc(err.message)}</p>`; }
+  const form = e.target, button = form.querySelector("button"), said = $("account").querySelector("[role=status]"), make = !!(invited() || server.empty);
+  const password = $("secret")?.value, email = $("mail")?.value.trim();
+  button.disabled = true; said.innerHTML = "";
+  try {
+    if (form.id === "enter") { welcome(await call("enter", {create: make, name: $("who").value, password, invite: ticket?.code})); ticket = null; location.hash = make ? "tutorial" : "bots"; }
+    if (form.id === "reset") { welcome(await call("reset", {code: ticket.code, password})); ticket = null; location.hash = "bots"; }
+    if (form.id === "email") { account.email = (await call("email", {email, password})).email; drawAccount(); }
+    if (form.id === "forgot") {
+      await call("forgot", {email}); button.disabled = false;
+      said.innerHTML = `<div class="panel"><p style="overflow-wrap:anywhere">If an account uses ${esc(email)}, a link is on its way. Look for “Reset password” from no-reply@netlify.com, and check your spam folder.</p><p style="margin:0">The link works once, for a day. You can ask for another after 15 minutes.</p></div>`;
+    }
+  } catch (err) { button.disabled = false; said.innerHTML = `<p class="bad-note">${esc(err.message)}</p>`; }
 });
 $("account").addEventListener("click", async e => {
   const b = e.target; if (b.type !== "submit" || b.form) return;
-  if (b.id === "switch") { ticket = null; return drawAccount(); }
+  if (b.id === "switch") { ticket = null; forgetting = false; return drawAccount(); }
+  if (b.id === "forget") { forgetting = true; return drawAccount(); }
   b.disabled = true;
   try {
     if (b.id === "leave") { await call("leave", {}); welcome({player: null}); match = null; location.hash = "bots"; }

@@ -1,10 +1,10 @@
-// Signing in and signing up. This is separate so that password guessing gets a tighter limit.
-import {enter, respond} from "../lib/accounts.mjs";
+// Everything that takes a password or a link from an email. This is separate so that password guessing gets a tighter limit.
+import {respond, route} from "../lib/accounts.mjs";
 
-export default request => respond(enter, request);
+export default request => respond(route, request);
 
 export const config = {
-  path: "/api/enter",
+  path: ["/api/enter", "/api/forgot", "/api/reset", "/api/email"],
   method: "POST",
   rateLimit: {windowLimit: 10, windowSize: 60, aggregateBy: ["ip", "domain"]},
 };
