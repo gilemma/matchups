@@ -8,18 +8,20 @@
 <div id="load" role="status">Loading Python. The first time takes a little longer.</div>
 
 <main class="page" id="v-bots" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Your bots</h1>
  <p>Paste in a bot, play against it to see how it thinks, then test it over 100 games.</p>
  <p><a class="btn" id="new" href="#new">New bot</a></p>
+ <div id="move" hidden></div>
  <div id="mybots"></div>
  <h2 style="margin-top:32px">Practice opponents</h2>
  <div id="stock"></div>
- <p style="font-size:15px">Bots are saved in this browser, on this computer only.</p>
+ <div id="others"></div>
+ <p style="font-size:15px" id="where-saved"></p>
 </main>
 
 <main class="page" id="v-edit" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1 id="edit-title">New bot</h1>
  <section class="panel" id="prompt-box"><h2>Get a chatbot to write it</h2>
   <p>Copy this prompt into Claude or another chatbot, and replace the strategy part with how you want the bot to play. Then paste the Python it gives you below.</p>
@@ -29,10 +31,17 @@
  <label class="lab" for="bot-code">Python script</label><textarea class="field" id="bot-code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
  <p style="margin-top:12px"><button class="btn" id="save">Save and check</button></p>
  <div id="verdict" role="status"></div>
+ <div id="versions"></div>
+</main>
+
+<main class="page" id="v-account" hidden>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <h1 id="account-title"></h1>
+ <div id="account"></div>
 </main>
 
 <main class="page" id="v-test" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Test match</h1>
  <p>Two bots play 100 games: 50 card deals, each played twice with the sides swapped.</p>
  <div class="pick"><div><label class="lab" for="bot-a">Your bot</label><select class="field" id="bot-a"></select></div>

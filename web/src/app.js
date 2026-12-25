@@ -54,7 +54,29 @@ if (!store.seeded) { // The builder's own bot. Public builds leave it out.
   if (FILES.pilgrim) store.bots.push({id: "pilgrim", name: "Pilgrim", code: FILES.pilgrim, edited: Date.now(), versions: [], check: null});
   store.seeded = true; save();
 }
-const mine = () => store.bots.filter(b => !b.deleted), all = () => [...mine(), ...STOCK];
+// Someone signed in uses the bots in their account. Everyone else uses the ones in this browser.
+let account = null; // {player, bots, others, invite}, once signed in
+let server = null;  // what the site said about accounts, or null for a page opened as a file
+const shelf = () => account ? account.bots : store.bots, local = () => store.bots.filter(b => !b.deleted);
+async function call(path, body) {
+  let r, d = {};
+  try { r = await fetch("/api/" + path, body ? {method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body)} : {}); d = await r.json(); }
+  catch { if (!r || r.ok) throw new Error("Couldn't reach the site. Check your internet connection and try again."); }
+  if (r.status === 429) throw new Error("Too many tries. Wait a minute, then try again.");
+  if (r.status === 401 && account) { account = null; server = {player: null}; drawLinks(); }
+  if (!r.ok) throw new Error(d.error || "The site had a problem. Try again in a minute.");
+  return d;
+}
+function welcome(d) { server = d; account = d.player ? d : null; drawLinks(); }
+function drawLinks() { for (const a of document.querySelectorAll(".who-link")) { a.hidden = !server; a.textContent = account ? account.player : "Sign in"; } }
+// Sends one bot to the account, and keeps the copy that comes back.
+async function push(b, parts) {
+  const {bot} = await call("bot", {id: b.id, edited: b.edited, ...parts});
+  const i = account.bots.findIndex(x => x.id === b.id); if (i < 0) account.bots.push(bot); else account.bots[i] = bot;
+  return bot;
+}
+const newId = () => "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const mine = () => shelf().filter(b => !b.deleted), all = () => [...mine(), ...STOCK];
 const find = id => all().find(b => b.id === id), pair = b => [b.name, b.code];
 const usable = b => !b.check?.problems.length;
 function when(t) {
@@ -66,7 +88,7 @@ const speed = s => s < 0.001 ? "less than 0.001 seconds" : `${s.toFixed(3)} seco
 
 // ---- Pages ------------------------------------------------------------------------------
 let facts = null, token = 0;
-const views = ["bots", "edit", "test", "board"];
+const views = ["bots", "edit", "account", "test", "board"];
 function show(name) { for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); }
 function route() {
   const h = location.hash.slice(1);
@@ -74,6 +96,7 @@ function route() {
   token++; clearTimeout(timer);
   const [page, ...rest] = h.split("-"), id = rest.join("-");
   if (page === "new" || (page === "edit" && find(id))) { openEditor(page === "new" ? null : find(id)); show("edit"); }
+  else if (page === "account" && server) { drawAccount(); show("account"); }
   else if (page === "test") { openTest(id); show("test"); }
   else if (page === "play" && find(id)) { show("board"); openPlay(find(id)); }
   else if (page === "replay" && match?.list[+id - 1]) { show("board"); openReplay(+id - 1); }
@@ -90,12 +113,35 @@ function drawBots() {
   const go = (b, ok) => ok ? `<a class="btn" href="#play-${b.id}">Play against it</a><a class="btn alt" href="#test-${b.id}">Test match</a>` : "";
   $("mybots").innerHTML = mine().map(b => `<div class="bot"><h3>${esc(b.name)}</h3>${line(b)}<div class="opts">${go(b, usable(b))}<a class="btn alt" href="#edit-${b.id}">Edit</a><button class="btn alt" data-del="${b.id}">Delete</button></div></div>`).join("") || `<div class="bot"><h3>No bots yet</h3><p style="margin:0">Choose New bot to add your first one.</p></div>`;
   $("stock").innerHTML = STOCK.map(b => `<div class="bot"><h3>${b.name}</h3><p>${b.about}</p><div class="opts"><a class="btn" href="#play-${b.id}">Play against it</a><button class="btn alt" data-copy="${b.id}">Start a bot from its code</button></div></div>`).join("");
+  const others = account?.others || [];
+  $("others").innerHTML = others.length ? `<h2 style="margin-top:32px">Other players' bots</h2>` + others.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p style="margin:0">By ${esc(b.by)}. Edited ${when(b.edited)}</p></div>`).join("") : "";
+  $("where-saved").innerHTML = account ? "Your bots are saved in your account. Other players see their names and when you last edited them, but not their code."
+    : "Bots are saved in this browser, on this computer only." + (server ? ` <a href="#account">Sign in</a> to use them anywhere.` : "");
+  const n = account ? local().length : 0;
+  $("move").hidden = !n;
+  $("move").innerHTML = n ? `<div class="panel"><p>${n === 1 ? `${esc(local()[0].name)} is saved in this browser but not` : `${n} bots are saved in this browser but not`} in your account.</p><button class="btn" id="move-them">Add ${n === 1 ? "it" : "them"} to your account</button></div>` : "";
 }
+$("move").addEventListener("click", async e => {
+  if (e.target.id !== "move-them") return;
+  e.target.disabled = true; e.target.textContent = "Adding";
+  try {
+    for (const b of local()) {
+      const taken = name => all().some(x => x.name.toLowerCase() === name.toLowerCase());
+      let name = b.name.slice(0, 24); for (let i = 2; taken(name); i++) name = b.name.slice(0, 21) + " " + i;
+      await push({id: newId()}, {name, code: b.code, check: b.check});
+      store.bots = store.bots.filter(x => x !== b); delete store.games[b.id]; save();
+    }
+    drawBots();
+  } catch (err) { drawBots(); $("move").insertAdjacentHTML("beforeend", `<p class="bad-note">${esc(err.message)}</p>`); }
+});
 let sure = null, seedCode = null;
 $("mybots").addEventListener("click", e => {
   const id = e.target.dataset.del; if (!id) return;
   if (sure !== id) { sure = id; e.target.textContent = "Tap again to delete"; setTimeout(() => { if (sure === id) { sure = null; e.target.textContent = "Delete"; } }, 4000); return; }
-  sure = null; find(id).deleted = Date.now(); delete store.games[id]; save(); drawBots();
+  sure = null; const b = find(id);
+  if (!account) { b.deleted = Date.now(); delete store.games[id]; save(); return drawBots(); }
+  e.target.disabled = true; e.target.textContent = "Deleting";
+  push(b, {deleted: true}).then(() => { delete store.games[id]; save(); drawBots(); }, err => { drawBots(); $("mybots").insertAdjacentHTML("afterbegin", `<p class="bad-note">${esc(err.message)}</p>`); });
 });
 $("stock").addEventListener("click", e => { const b = find(e.target.dataset.copy); if (b) { seedCode = b.code; location.hash = "new"; } });
 
@@ -106,7 +152,17 @@ function openEditor(b) {
   $("edit-title").textContent = b ? "Edit " + b.name : "New bot"; $("prompt-box").hidden = !!b;
   $("bot-name").value = b?.name || ""; $("bot-code").value = b?.code ?? seedCode ?? ""; seedCode = null;
   $("prompt").textContent = FILES.prompt; $("verdict").innerHTML = b?.check?.problems.length ? verdict(b) : "";
+  drawVersions(b);
 }
+let versions = [];
+async function drawVersions(b) {
+  const at = token; $("versions").innerHTML = ""; versions = [];
+  if (!b) return;
+  try { versions = account ? (await call("versions?id=" + b.id)).versions : [...b.versions].reverse(); } catch { return; }
+  if (at !== token || editing !== b || !versions.length) return;
+  $("versions").innerHTML = `<h2 style="margin-top:32px">Earlier versions</h2><p>Loading one puts its script in the box above. Nothing changes until you save.</p>` + versions.map((v, i) => `<p><button class="btn alt" data-v="${i}">Load the version from ${when(v.edited)}</button></p>`).join("");
+}
+$("versions").addEventListener("click", e => { const v = versions[e.target.dataset.v]; if (v) { $("bot-code").value = v.code; $("bot-code").scrollIntoView({block: "center"}); } });
 async function copy(button, text) {
   const was = button.dataset.was ||= button.textContent;
   try { await navigator.clipboard.writeText(text); button.textContent = "Copied"; }
@@ -130,7 +186,8 @@ $("save").addEventListener("click", async () => {
   if (!name) return say("Give the bot a name first.");
   if (!code.trim()) return say("Paste the bot's Python script first.");
   if (all().some(b => b !== editing && b.name.toLowerCase() === name.toLowerCase())) return say(`There's already a bot called ${name}. Choose another name.`);
-  if (!editing) { editing = {id: "b" + Date.now().toString(36), versions: []}; store.bots.push(editing); }
+  if (account) return saveToAccount(name, code, say);
+  if (!editing) { editing = {id: newId(), versions: []}; store.bots.push(editing); }
   const b = editing;
   if (b.code !== code || b.name !== name) {
     if (b.code && b.code !== code) { b.versions.push({code: b.code, edited: b.edited}); delete b.last; }
@@ -144,6 +201,60 @@ $("save").addEventListener("click", async () => {
   if (at !== token) return;
   $("edit-title").textContent = "Edit " + name; $("prompt-box").hidden = true;
   $("verdict").innerHTML = verdict(b) + (kept ? "" : `<p class="bad-note">This browser wouldn't save the bot, so it will be lost when you close the page.</p>`);
+  drawVersions(b);
+});
+async function saveToAccount(name, code, say) {
+  const at = token, was = editing; let check, b;
+  $("save").disabled = true; say("Checking the script in odd positions and a few games.");
+  try { check = await Python.ask("check", {name, source: code, rivals: STOCK.map(pair)}); }
+  catch (e) { check = {problems: [e.message]}; }
+  try { b = await push(was || {id: newId()}, {name, code, check}); }
+  catch (e) { $("save").disabled = false; if (at === token) say(`It isn't saved. ${e.message}`); return; }
+  $("save").disabled = false;
+  if (at !== token) return;
+  editing = b; $("edit-title").textContent = "Edit " + b.name; $("prompt-box").hidden = true;
+  $("verdict").innerHTML = verdict(b); drawVersions(b);
+}
+
+// ---- Account ------------------------------------------------------------------------------
+let creating = null;
+function drawAccount(problem = "") {
+  const box = $("account"), bad = problem && `<p class="bad-note" style="margin-top:12px">${esc(problem)}</p>`;
+  if (account) {
+    const gone = account.bots.filter(b => b.deleted);
+    $("account-title").textContent = account.player;
+    box.innerHTML = bad + `<p><button class="btn" id="leave">Sign out</button></p>`
+      + (account.invite ? `<div class="panel"><h2>Invite a friend</h2><p>Send them this site's address and the code below. They need the code to create an account.</p><p class="big" id="invite">${esc(account.invite)}</p><div class="opts"><button class="btn" id="copy-invite">Copy the code</button><button class="btn alt" id="new-invite">Change the code</button></div></div>` : "")
+      + (gone.length ? `<h2 style="margin-top:32px">Deleted bots</h2><p>Only you can see these.</p>` + gone.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p>Deleted ${when(b.deleted)}</p><button class="btn alt" data-back="${b.id}">Bring it back</button></div>`).join("") : "");
+    return;
+  }
+  const make = creating ?? !!server.empty;
+  $("account-title").textContent = make ? "Create an account" : "Sign in";
+  box.innerHTML = (server.empty ? "<p>Nobody has an account yet. The first one owns the site and can invite others.</p>" : "")
+    + `<form id="enter"><label class="lab" for="who">Your name</label><input class="field" id="who" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
+    <label class="lab" for="secret">Password</label><input class="field" id="secret" name="password" type="password" autocomplete="${make ? "new-password" : "current-password"}" ${make ? 'minlength="8"' : ""} maxlength="200" required>
+    ${make ? `<p style="font-size:15px;margin-top:6px">At least 8 characters. There's no way to reset it yet, so keep it somewhere safe. Other players will see your name.</p>` : ""}
+    ${make && !server.empty ? `<label class="lab" for="code">Invite code</label><input class="field" id="code" autocomplete="off" autocapitalize="off" spellcheck="false" required>` : ""}
+    <p style="margin-top:16px"><button class="btn">${make ? "Create the account" : "Sign in"}</button></p></form><div role="status">${bad}</div>`
+    + (server.empty ? "" : `<p style="margin-top:20px"><button class="btn alt" id="switch">${make ? "I already have an account" : "I have an invite code"}</button></p>`);
+}
+$("account").addEventListener("submit", async e => {
+  e.preventDefault();
+  const button = e.target.querySelector("button"), make = creating ?? !!server.empty, name = $("who").value;
+  button.disabled = true;
+  try { welcome(await call("enter", {create: make, name, password: $("secret").value, invite: $("code")?.value})); creating = null; location.hash = "bots"; }
+  catch (err) { button.disabled = false; $("account").querySelector("[role=status]").innerHTML = `<p class="bad-note">${esc(err.message)}</p>`; }
+});
+$("account").addEventListener("click", async e => {
+  const b = e.target; if (b.type !== "submit" || b.form) return;
+  if (b.id === "switch") { creating = !creating; return drawAccount(); }
+  if (b.id === "copy-invite") return copy(b, account.invite);
+  b.disabled = true;
+  try {
+    if (b.id === "leave") { await call("leave", {}); welcome({player: null}); match = null; location.hash = "bots"; }
+    if (b.id === "new-invite") { account.invite = (await call("invite", {})).invite; drawAccount(); }
+    if (b.dataset.back) { await push(account.bots.find(x => x.id === b.dataset.back), {deleted: false}); drawAccount(); }
+  } catch (err) { drawAccount(err.message); }
 });
 
 // ---- Test match ----------------------------------------------------------------------------
@@ -192,7 +303,7 @@ $("run").addEventListener("click", async () => {
   let drew = 0;
   try {
     const r = await Python.ask("match", {a: pair(a), b: twin, games: GAMES, seed: String(Math.random())}, g => { match.list.push(g); if (Date.now() - drew > 120) { drew = Date.now(); drawMatch(); } });
-    match.stopped = r.stopped; if (a !== b && !r.stopped && !a.id.startsWith("stock")) { a.last = {name: b.name, won: r.won, lost: r.lost, drawn: r.drawn}; save(); }
+    match.stopped = r.stopped; if (a !== b && !r.stopped && !a.id.startsWith("stock")) { a.last = {name: b.name, won: r.won, lost: r.lost, drawn: r.drawn}; if (account) push(a, {last: a.last}).catch(() => {}); else save(); }
   } catch (e) { match.error = e.message; }
   running = false; $("run").disabled = false; drawMatch();
 });
@@ -383,5 +494,9 @@ function drawReplay() {
 }
 addEventListener("keydown", e => { if (replay && !$("v-board").hidden && !e.target.matches("input,textarea,select")) { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); } });
 
-route();
+// A page opened as a file has no accounts. Everything else on it still works.
+(async () => {
+  if (location.protocol !== "file:") try { welcome(await call("me")); } catch {}
+  route();
+})();
 }

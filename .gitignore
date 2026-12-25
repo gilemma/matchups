@@ -10,3 +10,4 @@ web/src/bots/*
 !web/src/bots/greedy.py
 !web/src/bots/random.py
 site/
+node_modules/

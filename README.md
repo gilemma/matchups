@@ -32,6 +32,21 @@ them, `web/src/bots/pilgrim.py`, goes into the built page if you have it. Add `-
 to leave it out of a copy that others can open. It is `bots/pilgrim/bot.py` with reasons
 added, and the tests check that both play the same moves.
 
+### Online
+
+Netlify builds the site after every push to `main`, as `netlify.toml` says. The online
+site also has accounts: the first person to sign up owns it, and gets an invite code
+for everyone else. Accounts and bots are kept in Netlify's storage and never in this
+repository. `netlify/lib/accounts.mjs` does that work.
+
+To try the online version on your own computer you need Node 22:
+
+    npm install
+    python web/build.py
+    node netlify/dev.mjs
+
+`npm test` checks the accounts.
+
 ## Making a bot
 
 Give Claude [BOT_GUIDE.md](BOT_GUIDE.md) and describe how you want the bot to play.

@@ -77,3 +77,4 @@ textarea.field{font:14px/1.45 ui-monospace,Consolas,monospace;height:340px;resiz
 details summary{cursor:pointer;font-weight:700;padding:10px 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);color:var(--plum);border-radius:8px;padding:12px;font:13px/1.45 ui-monospace,Consolas,monospace;max-height:360px;overflow:auto}
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+#account input{max-width:420px}#where-saved a{color:inherit;font-weight:700}

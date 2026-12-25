@@ -1,0 +1,11 @@
+{
+  "name": "matchups",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/accounts.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "11.1.15"
+  }
+}
