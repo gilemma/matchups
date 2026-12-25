@@ -20,6 +20,8 @@ export async function start(port = 0, page = fileURLToPath(new URL("../web/onita
   setEnvironmentContext({edgeURL: url, uncachedEdgeURL: url, siteID: "local", token: "local"});
   const web = createServer(async (q, r) => {
     const address = `http://${q.headers.host}${q.url}`, path = new URL(address).pathname;
+    const sound = path.match(/^\/sounds\/(\w+\.mp3)$/);
+    if (sound) return r.writeHead(200, {"content-type": "audio/mpeg"}).end(await readFile(new URL("../web/sounds/" + sound[1], import.meta.url)));
     if (!path.startsWith("/api/")) return r.writeHead(200, {"content-type": "text/html; charset=utf-8"}).end(await readFile(page));
     const parts = []; for await (const p of q) parts.push(p);
     const request = new Request(address, {method: q.method, headers: q.headers, ...(q.method === "GET" ? {} : {body: Buffer.concat(parts)})});

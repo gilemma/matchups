@@ -1,4 +1,10 @@
 # Netlify runs this after every push to main. The site leaves out private bots.
 [build]
-  command = "python3 web/build.py --public && mkdir -p site && cp web/onitama.html site/index.html"
+  command = "python3 web/build.py --public && mkdir -p site && cp web/onitama.html site/index.html && cp -r web/sounds site/"
   publish = "site"
+
+# The sounds never change, so a browser needs to fetch each one only once.
+[[headers]]
+  for = "/sounds/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

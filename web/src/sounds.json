@@ -1,0 +1,10 @@
+[
+ {"file": "miidera", "place": "Evening bell of Mii-dera", "where": "Ōtsu, Shiga", "listed": true, "by": "chase_lynn", "licence": "Public domain", "link": "https://archive.org/details/aporee_31518_36212"},
+ {"file": "zenkoji", "place": "Bell of Zenkō-ji", "where": "Nagano", "listed": true, "by": "Felicity Ford", "licence": "CC BY-SA 3.0", "link": "https://archive.org/details/aporee_35163_40403"},
+ {"file": "sapporo", "place": "Sapporo Clock Tower striking twelve", "where": "Sapporo, Hokkaidō", "listed": true, "by": "Felicity Ford", "licence": "CC BY-SA 3.0", "link": "https://archive.org/details/aporee_35168_40409"},
+ {"file": "kawasaki", "place": "Sweet makers on the way to Kawasaki Daishi", "where": "Kawasaki, Kanagawa", "listed": true, "by": "chase_lynn", "licence": "Public domain", "link": "https://archive.org/details/aporee_31513_36207"},
+ {"file": "izumi", "place": "Wintering cranes at Izumi", "where": "Izumi, Kagoshima", "listed": true, "by": "david m", "licence": "CC BY 3.0", "link": "https://archive.org/details/aporee_33064_37990"},
+ {"file": "iriomote", "place": "Night on Iriomote island", "where": "Iriomote, Okinawa", "listed": false, "by": "abyssence", "licence": "Public domain", "link": "https://archive.org/details/aporee_30783_35405"},
+ {"file": "suikinkutsu", "place": "Water harp in a Zen garden", "where": "Taizō-in, Kyoto", "listed": false, "by": "OR poiesis", "licence": "CC BY-SA 3.0", "link": "https://archive.org/details/aporee_25711_29770"},
+ {"file": "bamboo", "place": "Wind in a bamboo grove", "where": "Rittō, Shiga", "listed": false, "by": "Greg Peterson", "licence": "CC BY-SA 3.0", "link": "https://archive.org/details/aporee_43162_49194"}
+]

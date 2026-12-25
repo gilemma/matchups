@@ -100,7 +100,7 @@ const views = ["bots", "edit", "ladder", "account", "test", "board"];
 function show(name) {
   const tab = {bots: "#bots", edit: "#bots", ladder: "#ladder", test: "#test", account: "#account"}[name];
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("here", a.getAttribute("href") === tab);
-  for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); }
+  for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); if (name === "board") Sound.start(); else Sound.stop(); }
 function route() {
   const h = location.hash.slice(1);
   if (h === "rules") return;
@@ -116,6 +116,44 @@ function route() {
   scrollTo(0, 0);
 }
 addEventListener("hashchange", route);
+
+// ---- Background sound, on the board only --------------------------------------------------------
+const Sound = (() => {
+  const audio = new Audio(), prefs = store.sound ||= {on: true, volume: 0.7}, list = FILES.sounds;
+  let order = [], now = null, wanted = false, level = 0, ramp = 0, misses = 0;
+  audio.preload = "none";
+  function next() {
+    if (!order.length) order = list.filter(s => s !== now).map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+    now = order.pop(); audio.src = `sounds/${now.file}.mp3`; draw();
+  }
+  function fade(to, then) {
+    clearInterval(ramp);
+    ramp = setInterval(() => { level += Math.sign(to - level) * Math.min(0.05, Math.abs(to - level)); audio.volume = level; if (level === to) { clearInterval(ramp); then?.(); } }, 50);
+  }
+  function play() {
+    if (!wanted || !prefs.on || document.hidden) return;
+    if (!now) next();
+    // Browsers stay silent until the first tap on a page, so wait for one if need be.
+    audio.play().then(() => { misses = 0; fade(prefs.volume); }, e => { if (e.name === "NotAllowedError") addEventListener("pointerup", play, {once: true}); });
+  }
+  const quiet = () => fade(0, () => audio.pause());
+  function draw() {
+    $("mute").textContent = prefs.on ? "Sound on" : "Sound off"; $("mute").setAttribute("aria-label", prefs.on ? "Turn the sound off" : "Turn the sound on");
+    $("sound-on").textContent = prefs.on ? "Turn off" : "Turn on"; $("sound-next").disabled = !prefs.on; $("volume").value = prefs.volume;
+    $("sound-now").innerHTML = prefs.on && now ? `<b>${esc(now.place)}</b><br>${esc(now.where)}` : "Off";
+  }
+  function flip() { prefs.on = !prefs.on; save(); draw(); if (prefs.on) play(); else quiet(); }
+  audio.addEventListener("ended", () => { next(); play(); });
+  audio.addEventListener("error", () => { if (++misses < list.length) { next(); play(); } else { $("sound").hidden = $("mute").hidden = true; } });
+  document.addEventListener("visibilitychange", () => document.hidden ? audio.pause() : play());
+  $("mute").addEventListener("click", flip); $("sound-on").addEventListener("click", flip);
+  $("sound-next").addEventListener("click", () => { next(); play(); });
+  $("volume").addEventListener("input", e => { prefs.volume = +e.target.value; save(); if (!audio.paused) fade(prefs.volume); });
+  const line = s => `<li>${esc(s.place)}, by ${esc(s.by)}. <a href="${s.link}" target="_blank" rel="noopener">${esc(s.licence)}</a></li>`;
+  $("credits").innerHTML = `<p>These five places are on the Ministry of the Environment's 100 Soundscapes of Japan:</p><ul>${list.filter(s => s.listed).map(line).join("")}</ul><p>These are in the same spirit, recorded at places that aren't on the list:</p><ul>${list.filter(s => !s.listed).map(line).join("")}</ul><p>All come from radio aporee. They were shortened and evened out in loudness, and some had low rumble removed. The changed versions keep the same licences.</p>`;
+  draw();
+  return {start() { if (!wanted) { wanted = true; play(); } }, stop() { if (wanted) { wanted = false; quiet(); } }};
+})();
 
 // ---- Bot list ----------------------------------------------------------------------------
 function drawBots() {

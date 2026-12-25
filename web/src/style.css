@@ -84,3 +84,4 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .ranks{list-style:none;padding:0;margin:0 0 20px}.ranks li{display:grid;grid-template-columns:44px 1fr;align-items:start}.ranks p{margin:2px 0}
 .place{font-size:30px;font-weight:700;line-height:1}.ranks .mine{border-left:4px solid var(--accent);padding-left:13px}
 @media(max-width:480px){nav b{width:100%}}
+#mute{color:var(--soft);padding:10px 0;font-size:15px}#sound input[type=range]{width:100%;max-width:280px;height:32px;accent-color:var(--accent)}#sound a{color:inherit}

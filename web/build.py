@@ -27,6 +27,7 @@ cards = "\n".join(f"{name}: " + ", ".join(f"({r}, {f})" for r, f in steps)
 files = {
     "worker": read(SRC / "worker.js").replace("{{PYODIDE}}", PYODIDE),
     "prompt": read(SRC / "prompt.txt").replace("{{CARDS}}", cards),
+    "sounds": json.loads(read(SRC / "sounds.json")),
     "greedy": read(SRC / "bots/greedy.py"),
     "random": read(SRC / "bots/random.py"),
     "python": {"arena.py": read(SRC / "arena.py"),
