@@ -14,7 +14,7 @@
  <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Your bots</h1>
  <p>Paste in a bot, play against it to see how it thinks, then test it over 100 games.</p>
- <p><a class="btn" id="new" href="#new">New bot</a></p>
+ <p class="opts"><a class="btn" id="new" href="#new">New bot</a><a class="btn alt" id="ask" href="#invite" hidden>Invite a friend</a></p>
  <div id="move" hidden></div>
  <div id="mybots"></div>
  <h2 style="margin-top:32px">Practice opponents</h2>
@@ -47,6 +47,16 @@
  <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1 id="account-title"></h1>
  <div id="account"></div>
+</main>
+
+<main class="page" id="v-invite" hidden>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <h1>Invite a friend</h1>
+ <p>Accounts are by invitation only, and any player can invite someone.</p>
+ <form id="invite"><label class="lab" for="invite-email">Their email address</label><input class="field" id="invite-email" type="email" maxlength="254" autocomplete="off" required>
+ <p style="margin-top:16px"><button class="btn">Send the invitation</button></p></form>
+ <div id="invite-said" role="status"></div>
+ <div id="invited"></div>
 </main>
 
 <main class="page" id="v-test" hidden>

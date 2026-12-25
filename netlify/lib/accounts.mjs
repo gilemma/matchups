@@ -4,12 +4,14 @@
 //   sessions/<scrambled token>   who is signed in on one browser
 //   bots/<player>/<bot>          a bot as it is now, deleted ones included
 //   old/<player>/<bot>/<time>    every earlier version of its code, never removed
-//   settings                     the owner and the invite code
+//   settings                     the owner
+//   invites/..., opened/...      see invites.mjs
 //   ladder/...                   see ladder.mjs
 
 import {createHash, randomBytes, scrypt, timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
 import {getStore} from "@netlify/blobs";
+import {cancelInvite, invitesBy, openInvite, sendInvite} from "./invites.mjs";
 import {ladderFor} from "./ladder.mjs";
 
 const DAY = 864e5, SESSION_DAYS = 90, MAX_CODE = 100_000, MAX_BODY = 400_000, MAX_BOTS = 200;
@@ -22,9 +24,8 @@ export const answer = (body, headers = {}) => Response.json(body, {headers: {"ca
 
 export const files = () => getStore({name: "arena", consistency: "strong"});
 export const read = path => files().get(path, {type: "json"});
-const scramble = text => createHash("sha256").update(text).digest("hex");
-const keyOf = name => name.toLowerCase();
-const inviteCode = () => randomBytes(5).toString("hex");
+export const scramble = text => createHash("sha256").update(text).digest("hex");
+export const keyOf = name => name.toLowerCase();
 
 export async function under(prefix) {
   const {blobs} = await files().list({prefix});
@@ -41,7 +42,7 @@ async function playerFrom(request) {
   const token = tokenIn(request), session = token && await read("sessions/" + scramble(token));
   return session && session.until > Date.now() ? read("people/" + session.player) : null;
 }
-const signedIn = async request => await playerFrom(request) || refuse(401, "Sign in first.");
+export const signedIn = async request => await playerFrom(request) || refuse(401, "Sign in first.");
 
 async function startSession(person) {
   const token = randomBytes(32).toString("hex");
@@ -53,15 +54,16 @@ async function signUp(name, password, invite) {
   if (!/^[a-z0-9][a-z0-9 _-]{0,18}[a-z0-9]$/i.test(name)) refuse(400, "Use 2 to 20 letters and numbers for your name.");
   if (password.length < 8) refuse(400, "Use at least 8 characters for the password.");
   const settings = await read("settings");
-  if (settings && String(invite || "").trim().toLowerCase() !== settings.invite) refuse(403, "That invite code isn't right. Ask the site's owner for the current one.");
+  const invited = settings && await openInvite(invite);
   const salt = randomBytes(16).toString("hex");
-  const person = {name, salt, hash: (await stretch(password, salt, 64)).toString("hex"), joined: Date.now()};
+  const person = {name, salt, hash: (await stretch(password, salt, 64)).toString("hex"), joined: Date.now(), ...(invited ? {invitedBy: invited.by} : {})};
   const {modified} = await files().setJSON("people/" + keyOf(name), person, {onlyIfNew: true});
   if (!modified) refuse(409, "Someone already has that name. If it's you, sign in instead.");
-  if (!settings) { // The first account owns the site. If two arrive together, only one can.
-    const first = await files().setJSON("settings", {owner: keyOf(name), invite: inviteCode()}, {onlyIfNew: true});
-    if (!first.modified) { await files().delete("people/" + keyOf(name)); refuse(403, "You need an invite code from the site's owner."); }
-  }
+  try {
+    // The first account owns the site. If two arrive together, only one can.
+    if (invited) await invited.use(name);
+    else if (!(await files().setJSON("settings", {owner: keyOf(name)}, {onlyIfNew: true})).modified) refuse(403, "You need an invitation to create an account.");
+  } catch (e) { await files().delete("people/" + keyOf(name)); throw e; }
   return person;
 }
 
@@ -96,16 +98,8 @@ async function overview(person) {
     player: person.name, bots: everyone.filter(b => b.player === me).sort((a, b) => a.made - b.made),
     others: everyone.filter(b => b.player !== me && !b.deleted).map(b => ({name: b.name, by: b.by, edited: b.edited})).sort((a, b) => b.edited - a.edited),
     ladder: await ladderFor(me, everyone),
-    ...(settings.owner === me ? {invite: settings.invite} : {}),
+    invites: await invitesBy(me),
   };
-}
-
-async function newInvite(request) {
-  const me = keyOf((await signedIn(request)).name), settings = await read("settings");
-  if (settings.owner !== me) refuse(403, "Only the site's owner can do that.");
-  settings.invite = inviteCode();
-  await files().setJSON("settings", settings);
-  return answer({invite: settings.invite});
 }
 
 // ---- Bots ---------------------------------------------------------------------------------
@@ -169,7 +163,8 @@ export async function respond(action, request, fromPage = true) {
 const ACTIONS = {
   "GET /api/me": async request => answer(await overview(await playerFrom(request))),
   "POST /api/leave": leave,
-  "POST /api/invite": newInvite,
+  "POST /api/invite": sendInvite,
+  "POST /api/invite/cancel": cancelInvite,
   "POST /api/bot": saveBot,
   "GET /api/versions": oldVersions,
 };

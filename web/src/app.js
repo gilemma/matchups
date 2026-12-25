@@ -62,7 +62,7 @@ if (!store.seeded) { // The builder's own bot. Public builds leave it out.
   store.seeded = true; save();
 }
 // Someone signed in uses the bots in their account. Everyone else uses the ones in this browser.
-let account = null; // {player, bots, others, invite}, once signed in
+let account = null; // {player, bots, others, invites}, once signed in
 let server = null;  // what the site said about accounts, or null for a page opened as a file
 const shelf = () => account ? account.bots : store.bots, local = () => store.bots.filter(b => !b.deleted);
 async function call(path, body) {
@@ -76,7 +76,7 @@ async function call(path, body) {
 }
 function welcome(d) { server = d; account = d.player ? d : null; drawLinks(); }
 function drawLinks() { for (const a of document.querySelectorAll(".who-link")) { a.hidden = !server; a.textContent = account ? account.player : "Sign in"; }
-  for (const a of document.querySelectorAll(".ladder-link")) a.hidden = !account; }
+  for (const a of document.querySelectorAll(".ladder-link")) a.hidden = !account; $("ask").hidden = !account; }
 // Sends one bot to the account, and keeps the copy that comes back.
 async function push(b, parts) {
   const {bot} = await call("bot", {id: b.id, edited: b.edited, ...parts});
@@ -96,9 +96,9 @@ const speed = s => s < 0.001 ? "less than 0.001 seconds" : `${s.toFixed(3)} seco
 
 // ---- Pages ------------------------------------------------------------------------------
 let facts = null, token = 0;
-const views = ["bots", "edit", "ladder", "account", "test", "board"];
+const views = ["bots", "edit", "ladder", "account", "invite", "test", "board"];
 function show(name) {
-  const tab = {bots: "#bots", edit: "#bots", ladder: "#ladder", test: "#test", account: "#account"}[name];
+  const tab = {bots: "#bots", edit: "#bots", ladder: "#ladder", test: "#test", account: "#account", invite: "#bots"}[name];
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("here", a.getAttribute("href") === tab);
   for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); if (name === "board") Sound.start(); else Sound.stop(); }
 function route() {
@@ -109,13 +109,14 @@ function route() {
   if (page === "new" || (page === "edit" && find(id))) { openEditor(page === "new" ? null : find(id)); show("edit"); }
   else if (page === "ladder" && account) { drawLadder(); show("ladder"); freshLadder(); }
   else if (page === "account" && server) { drawAccount(); show("account"); }
+  else if (page === "invite" && account) { $("invite-said").innerHTML = ""; drawInvites(); show("invite"); }
   else if (page === "test") { openTest(id); show("test"); }
   else if (page === "play" && find(id)) { show("board"); openPlay(find(id)); }
   else if (page === "replay" && match?.list[+id - 1]) { show("board"); openReplay(+id - 1); }
   else { drawBots(); show("bots"); }
   scrollTo(0, 0);
 }
-addEventListener("hashchange", route);
+addEventListener("hashchange", () => { if (server) takeTicket(); route(); });
 
 // ---- Background sound, on the board only --------------------------------------------------------
 const Sound = (() => {
@@ -283,45 +284,67 @@ function drawLadder() {
 }
 
 // ---- Account ------------------------------------------------------------------------------
-let creating = null;
+// An invitation email opens the site with a code after the #. It goes straight out of the
+// address bar, so that nobody passes it on by copying the address.
+let ticket = null;
+function takeTicket() {
+  const code = location.hash.match(/^#invite_token=([\w-]+)/)?.[1]; if (!code) return;
+  ticket = code; history.replaceState(null, "", "#account");
+}
 function drawAccount(problem = "") {
   const box = $("account"), bad = problem && `<p class="bad-note" style="margin-top:12px">${esc(problem)}</p>`;
   if (account) {
     const gone = account.bots.filter(b => b.deleted);
     $("account-title").textContent = account.player;
-    box.innerHTML = bad + `<p><button class="btn" id="leave">Sign out</button></p>`
-      + (account.invite ? `<div class="panel"><h2>Invite a friend</h2><p>Send them this site's address and the code below. They need the code to create an account.</p><p class="big" id="invite">${esc(account.invite)}</p><div class="opts"><button class="btn" id="copy-invite">Copy the code</button><button class="btn alt" id="new-invite">Change the code</button></div></div>` : "")
+    box.innerHTML = bad + (ticket ? `<p class="bad-note">You're already signed in on this browser. If the invitation is for someone else, sign out first and they can use it here.</p>` : "")
+      + `<p class="opts"><button class="btn" id="leave">Sign out</button><a class="btn alt" href="#invite">Invite a friend</a></p>`
       + (gone.length ? `<h2 style="margin-top:32px">Deleted bots</h2><p>Only you can see these.</p>` + gone.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p>Deleted ${when(b.deleted)}</p><button class="btn alt" data-back="${b.id}">Bring it back</button></div>`).join("") : "");
     return;
   }
-  const make = creating ?? !!server.empty;
+  const make = !!(ticket || server.empty);
   $("account-title").textContent = make ? "Create an account" : "Sign in";
   box.innerHTML = (server.empty ? "<p>Nobody has an account yet. The first one owns the site and can invite others.</p>" : "")
     + `<form id="enter"><label class="lab" for="who">Your name</label><input class="field" id="who" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
     <label class="lab" for="secret">Password</label><input class="field" id="secret" name="password" type="password" autocomplete="${make ? "new-password" : "current-password"}" ${make ? 'minlength="8"' : ""} maxlength="200" required>
     ${make ? `<p style="font-size:15px;margin-top:6px">At least 8 characters. There's no way to reset it yet, so keep it somewhere safe. Other players will see your name.</p>` : ""}
-    ${make && !server.empty ? `<label class="lab" for="code">Invite code</label><input class="field" id="code" autocomplete="off" autocapitalize="off" spellcheck="false" required>` : ""}
     <p style="margin-top:16px"><button class="btn">${make ? "Create the account" : "Sign in"}</button></p></form><div role="status">${bad}</div>`
-    + (server.empty ? "" : `<p style="margin-top:20px"><button class="btn alt" id="switch">${make ? "I already have an account" : "I have an invite code"}</button></p>`);
+    + (server.empty ? "" : make ? `<p style="margin-top:20px"><button class="btn alt" id="switch">I already have an account</button></p>`
+      : `<p style="margin-top:20px">New here? Accounts are by invitation. Ask someone who plays here to invite you, then open the link in the email.</p>`);
 }
 $("account").addEventListener("submit", async e => {
   e.preventDefault();
-  const button = e.target.querySelector("button"), make = creating ?? !!server.empty, name = $("who").value;
+  const button = e.target.querySelector("button"), make = !!(ticket || server.empty), name = $("who").value;
   button.disabled = true;
-  try { welcome(await call("enter", {create: make, name, password: $("secret").value, invite: $("code")?.value})); creating = null; location.hash = "bots"; }
+  try { welcome(await call("enter", {create: make, name, password: $("secret").value, invite: ticket})); ticket = null; location.hash = "bots"; }
   catch (err) { button.disabled = false; $("account").querySelector("[role=status]").innerHTML = `<p class="bad-note">${esc(err.message)}</p>`; }
 });
 $("account").addEventListener("click", async e => {
   const b = e.target; if (b.type !== "submit" || b.form) return;
-  if (b.id === "switch") { creating = !creating; return drawAccount(); }
-  if (b.id === "copy-invite") return copy(b, account.invite);
+  if (b.id === "switch") { ticket = null; return drawAccount(); }
   b.disabled = true;
   try {
     if (b.id === "leave") { await call("leave", {}); welcome({player: null}); match = null; location.hash = "bots"; }
-    if (b.id === "new-invite") { account.invite = (await call("invite", {})).invite; drawAccount(); }
     if (b.dataset.back) { await push(account.bots.find(x => x.id === b.dataset.back), {deleted: false}); drawAccount(); }
   } catch (err) { drawAccount(err.message); }
 });
+
+// ---- Invitations ----------------------------------------------------------------------------
+const WEEK = 7 * 864e5; // how long Netlify's link works
+function drawInvites() {
+  const state = i => i.player ? `Joined as ${esc(i.player)}` : i.cancelled ? "Cancelled" : Date.now() - i.sent > WEEK ? `Expired. Sent ${when(i.sent)}` : `Waiting for them to join. Sent ${when(i.sent)}`;
+  $("invited").innerHTML = account.invites.length ? `<h2 style="margin-top:32px">People you've invited</h2><p>Other players can't see these addresses.</p>` + account.invites.map(i => `<div class="bot"><h3 style="overflow-wrap:anywhere">${esc(i.email)}</h3><p>${state(i)}</p>${i.player || i.cancelled ? "" : `<button class="btn alt" data-cancel="${esc(i.email)}">Cancel the invitation</button>`}</div>`).join("") : "";
+}
+async function changeInvites(button, path, email, done) {
+  button.disabled = true; $("invite-said").innerHTML = "";
+  try { account.invites = (await call(path, {email})).invites; drawInvites(); $("invite-said").innerHTML = done; return true; }
+  catch (err) { $("invite-said").innerHTML = `<p class="bad-note">${esc(err.message)}</p>`; }
+  finally { button.disabled = false; }
+}
+$("invite").addEventListener("submit", async e => {
+  e.preventDefault(); const email = $("invite-email").value.trim();
+  if (await changeInvites(e.target.querySelector("button"), "invite", email, `<div class="panel"><h2>Invitation sent</h2><p style="overflow-wrap:anywhere">It's on its way to ${esc(email)}. The link in it works for 7 days.</p><p style="margin:0">Tell them to look for “You have been invited” from no-reply@netlify.com, and to check their spam folder. The email doesn't say who it's from.</p></div>`)) $("invite-email").value = "";
+});
+$("invited").addEventListener("click", e => { const email = e.target.dataset.cancel; if (email) changeInvites(e.target, "invite/cancel", email, "<p>Cancelled. The link in that email no longer works.</p>"); });
 
 // ---- Test match ----------------------------------------------------------------------------
 let match = null, running = false;
@@ -563,6 +586,7 @@ addEventListener("keydown", e => { if (replay && !$("v-board").hidden && !e.targ
 // A page opened as a file has no accounts. Everything else on it still works.
 (async () => {
   if (location.protocol !== "file:") try { welcome(await call("me")); } catch {}
+  if (server) takeTicket();
   route();
 })();
 }

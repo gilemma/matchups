@@ -35,9 +35,10 @@ added, and the tests check that both play the same moves.
 ### Online
 
 Netlify builds the site after every push to `main`, as `netlify.toml` says. The online
-site also has accounts: the first person to sign up owns it, and gets an invite code
-for everyone else. Accounts and bots are kept in Netlify's storage and never in this
-repository. `netlify/lib/accounts.mjs` does that work.
+site also has accounts: the first person to sign up owns it, and everyone
+else needs an invitation, which any player can send. Netlify Identity emails it, so turn
+that on in Netlify and set its registration to "Invite only". Accounts and bots are kept in Netlify's storage and never in this
+repository. `netlify/lib/accounts.mjs` and `invites.mjs` do that work.
 
 To try the online version on your own computer you need Node 22:
 

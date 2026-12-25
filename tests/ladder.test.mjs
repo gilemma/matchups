@@ -24,8 +24,8 @@ test("only this repository's ladder job gets in", async () => {
   await assert.rejects(checkJob(new Request("https://site.example/api/ladder/work"), keys, 200), {status: 401});
 });
 
-let site;
-before(async () => { site = await start(0, undefined, true); });
+let site, invite;
+before(async () => { site = await start(0, undefined, true, (email, code) => { invite = code; }); });
 after(() => site.stop());
 function browser() {
   let cookie = "";
@@ -37,7 +37,8 @@ function browser() {
 
 test("players see the ladder, and notes on their own bots only", async () => {
   const ada = browser(), bo = browser(), job = browser(), ready = {problems: []};
-  const {invite} = await ada("enter", {create: true, name: "Ada", password: "correct horse"});
+  await ada("enter", {create: true, name: "Ada", password: "correct horse"});
+  await ada("invite", {email: "bo@example.com"});
   await bo("enter", {create: true, name: "Bo", password: "battery staple", invite});
   assert.equal((await ada("me")).ladder, null);
   const {bot} = await ada("bot", {id: "rook", name: "Rook", code: "r1", check: ready});
