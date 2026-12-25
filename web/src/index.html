@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Onitama bot arena</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+{{STYLE}}</style></head><body>
+<div id="load" role="status">Loading Python. The first time takes a little longer.</div>
+
+<main class="page" id="v-bots" hidden>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a></nav>
+ <h1>Your bots</h1>
+ <p>Paste in a bot, play against it to see how it thinks, then test it over 100 games.</p>
+ <p><a class="btn" id="new" href="#new">New bot</a></p>
+ <div id="mybots"></div>
+ <h2 style="margin-top:32px">Practice opponents</h2>
+ <div id="stock"></div>
+ <p style="font-size:15px">Bots are saved in this browser, on this computer only.</p>
+</main>
+
+<main class="page" id="v-edit" hidden>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a></nav>
+ <h1 id="edit-title">New bot</h1>
+ <section class="panel" id="prompt-box"><h2>Get a chatbot to write it</h2>
+  <p>Copy this prompt into Claude or another chatbot, and replace the strategy part with how you want the bot to play. Then paste the Python it gives you below.</p>
+  <button class="btn" id="copy-prompt">Copy the prompt</button>
+  <details><summary>Read the prompt</summary><pre id="prompt"></pre></details></section>
+ <label class="lab" for="bot-name">Bot's name</label><input class="field" id="bot-name" maxlength="24" autocomplete="off">
+ <label class="lab" for="bot-code">Python script</label><textarea class="field" id="bot-code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+ <p style="margin-top:12px"><button class="btn" id="save">Save and check</button></p>
+ <div id="verdict" role="status"></div>
+</main>
+
+<main class="page" id="v-test" hidden>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#test">Test match</a></nav>
+ <h1>Test match</h1>
+ <p>Two bots play 100 games: 50 card deals, each played twice with the sides swapped.</p>
+ <div class="pick"><div><label class="lab" for="bot-a">Your bot</label><select class="field" id="bot-a"></select></div>
+ <div><label class="lab" for="bot-b">Opponent</label><select class="field" id="bot-b"></select></div></div>
+ <p style="margin-top:14px"><button class="btn" id="run">Play 100 games</button></p>
+ <div id="outcome"></div>
+</main>
+
+<main class="two-col" id="v-board" hidden>
+<div class="game">
+ <div class="top"><a href="#bots" id="back">Back to bots</a><a href="#rules" id="to-rules">How to play</a></div>
+ <div id="say" role="status"></div>
+ <div class="row" id="theirs"></div>
+ <div class="boardbox"><div id="board"><div id="sq"></div><div id="pieces"></div><div id="go"></div></div></div>
+ <div class="row" id="mine"></div>
+ <div class="acts" id="acts"></div>
+</div>
+<div class="info">
+ <section><h2 id="why-title"></h2><p id="whyhead"></p><ol id="why"></ol></section>
+ <section id="play-options"><h2>Game options</h2><div class="opts"><button class="btn alt" id="red">Play red</button><button class="btn alt" id="blue">Play blue</button><button class="btn alt" id="again">Same cards again</button></div>
+ <p style="margin-top:8px">Changing colour starts a new game.</p>
+ <label class="check"><input type="checkbox" id="danger" checked> Show the red danger marks</label></section>
+ <section id="rules"><h2>How to play</h2>
+ <p>You each have one master, the big piece in a hat, and four students. You win by doing either of these:</p>
+ <ul><li>Take the other master with any of your pieces.</li><li>Walk your own master onto the gate where the other master started.</li></ul>
+ <p style="margin-top:12px">On your turn:</p>
+ <ol><li>Tap a piece. Each square it can reach shows the card that gets it there.</li>
+ <li>Tap one of those cards to make the move. If a square shows two cards, tap the one you want to use up.</li>
+ <li>The card you used goes to the side, and you pick up the card that was waiting there. Your opponent picks up your used card after its own move.</li></ol>
+ <p>On a card, the dark square is your piece and the coloured squares are where it can land. Pieces jump over anything in between, but can't land on your own pieces. Landing on an enemy takes it. If none of your pieces can move, you still have to swap a card.</p>
+ <p>The colour of the first side card decides who starts. After 300 moves without a winner the game is a draw.</p>
+ <p>A green border on a small card is safe for now. With a dashed red border, your opponent could then take that piece or win.</p></section>
+ <section><h2>Moves so far</h2><ol id="log"></ol></section>
+</div>
+</main>
+<script>
+const FILES = {{FILES}};
+{{APP}}
+</script></body></html>

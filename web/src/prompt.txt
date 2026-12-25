@@ -1,0 +1,39 @@
+Write a Python bot that plays the board game Onitama. Give me one complete script that I can paste into a website, with no other files.
+
+HOW I WANT IT TO PLAY
+[Describe your strategy here. For example: "Rush my master to the enemy temple, but never leave it where it can be taken next turn."]
+
+THE SCRIPT
+- It must have a function choose_move(state, legal_moves) that returns two things: one entry of legal_moves, unchanged, and a sentence saying why it chose that move. For example: return move, "My master gets closer to your temple."
+- Write the reason as if the bot is talking to its opponent. It may continue on more lines, separated by \n, listing the questions the bot asked itself in order. Start the line that decided the move with "* ".
+- Use only the Python standard library. No input, no printing, no files, no internet.
+- Take less than 0.02 seconds a move on average, and never more than 1 second.
+- Any legal position can come up, so never assume that a move or a piece exists.
+
+THE RULES
+- The board is 5x5. Files are a to e and ranks are 1 to 5. Red starts on rank 1 and moves up. Blue starts on rank 5 and moves down. Each side has a master, on the c file, and four students.
+- Each player holds two move cards, and a fifth lies at the side. All five are visible, and nothing is random after the deal.
+- On your turn, move one piece by one step shown on one of your two cards. Pieces jump over others. You can't land on your own piece. Landing on an enemy piece captures it.
+- The card you used goes to the side, and you take the card that was there. The enemy gets your used card after their next move.
+- You win by capturing the enemy master with any piece, or by moving your own master onto the enemy temple, the square where their master started (c5 for red, c1 for blue). A student on the temple does not win.
+- If no piece can move, you must still swap a card. Those moves have "from" and "to" set to None.
+- A game with no winner after 300 moves is a draw.
+
+WHAT THE FUNCTION RECEIVES
+state = {
+  "to_move": "red",   # always your own colour
+  "pieces": {"red":  {"master": "c1", "students": ["a1", "b1", "d1", "e1"]},
+             "blue": {"master": "c5", "students": ["a5", "b5", "d5", "e5"]}},
+  "cards": {"red": ["ox", "boar"], "blue": ["crab", "eel"], "side": "horse"}}
+legal_moves = [{"card": "ox", "from": "a1", "to": "a2"}, ...]
+
+HELPERS YOU CAN USE
+from core import onitama
+onitama.legal_moves(state)       # list of moves; empty only when the game is over
+onitama.apply_move(state, move)  # the new state; the old one is unchanged
+onitama.result(state)            # None, or (winner, reason)
+onitama.other("red")             # "blue"
+onitama.CARDS["tiger"]           # (stamp colour, [(right, forward), ...])
+
+THE CARDS, as (right, forward) steps seen by the player moving
+{{CARDS}}

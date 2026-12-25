@@ -1,0 +1,11 @@
+__pycache__/
+replays/
+web/onitama.html
+
+# This repository is public, so everyone's own bots stay out of it.
+bots/*
+!bots/greedy_bot/
+!bots/random_bot/
+web/src/bots/*
+!web/src/bots/greedy.py
+!web/src/bots/random.py
