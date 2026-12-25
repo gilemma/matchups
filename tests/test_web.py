@@ -67,7 +67,8 @@ class WebTest(unittest.TestCase):
             self.assertEqual(len(g["moves"]), len(g["reasons"]))
             self.assertTrue(all(g["reasons"]))
             states = ask("follow", deal=g["deal"], moves=g["moves"])["ok"]
-            self.assertEqual(states["result"][0], g["winner"])
+            # A draw after 300 moves has no result in the rules themselves.
+            self.assertEqual((states["result"] or [None])[0], g["winner"])
 
 
 if __name__ == "__main__":
