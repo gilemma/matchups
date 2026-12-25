@@ -1,0 +1,4 @@
+# Netlify runs this after every push to main. The site leaves out private bots.
+[build]
+  command = "python3 web/build.py --public && mkdir -p site && cp web/onitama.html site/index.html"
+  publish = "site"
