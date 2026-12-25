@@ -39,6 +39,10 @@ async function fakeIdentity(post) {
 export async function start(port = 0, page = fileURLToPath(new URL("../web/onitama.html", import.meta.url)), openLadder = false, post = () => {}) {
   const mail = await fakeIdentity(post);
   const blobs = new BlobsServer({directory: await mkdtemp(join(tmpdir(), "onitama-")), token: "local"});
+  // This stand-in checks and then writes, so two saves at once could both count as the first.
+  // Netlify's real storage doesn't allow that. Taking turns here gives the same result.
+  const put = blobs.put.bind(blobs); let turn = Promise.resolve();
+  blobs.put = request => turn = turn.catch(() => {}).then(() => put(request));
   const {port: blobPort} = await blobs.start(), url = `http://localhost:${blobPort}`;
   setEnvironmentContext({edgeURL: url, uncachedEdgeURL: url, siteID: "local", token: "local"});
   const web = createServer(async (q, r) => {

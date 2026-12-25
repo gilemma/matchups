@@ -9,13 +9,15 @@
 <style>
 {{STYLE}}</style></head><body>
 <div id="load" role="status">Loading Python. The first time takes a little longer.</div>
+<aside id="tour" aria-label="Tutorial" hidden></aside>
 
 <main class="page" id="v-bots" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Your bots</h1>
  <p>Paste in a bot, play against it to see how it thinks, then test it over 100 games.</p>
  <p class="opts"><a class="btn" id="new" href="#new">New bot</a><a class="btn alt" id="ask" href="#invite" hidden>Invite a friend</a></p>
  <div id="move" hidden></div>
+ <div id="welcome" class="panel" hidden><h2>New here?</h2><p>The tutorial takes you from your first bot to the ladder, one step at a time.</p><a class="btn" href="#tutorial">Start the tutorial</a></div>
  <div id="mybots"></div>
  <h2 style="margin-top:32px">Practice opponents</h2>
  <div id="stock"></div>
@@ -24,12 +26,16 @@
 </main>
 
 <main class="page" id="v-edit" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1 id="edit-title">New bot</h1>
  <section class="panel" id="prompt-box"><h2>Get a chatbot to write it</h2>
   <p>Copy this prompt into Claude or another chatbot, and replace the strategy part with how you want the bot to play. Then paste the Python it gives you below.</p>
   <button class="btn" id="copy-prompt">Copy the prompt</button>
   <details><summary>Read the prompt</summary><pre id="prompt"></pre></details></section>
+ <section class="panel" id="improve-box" hidden><h2>Improve it with a chatbot</h2>
+  <p>Copy this prompt into a chatbot, and replace the part in square brackets with what you want changed. It includes the script below. Then paste the new script over the old one.</p>
+  <button class="btn" id="copy-improve">Copy the prompt</button>
+  <details><summary>Read the prompt</summary><pre id="improve"></pre></details></section>
  <label class="lab" for="bot-name">Bot's name</label><input class="field" id="bot-name" maxlength="24" autocomplete="off">
  <label class="lab" for="bot-code">Python script</label><textarea class="field" id="bot-code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
  <p style="margin-top:12px"><button class="btn" id="save">Save and check</button></p>
@@ -38,19 +44,19 @@
 </main>
 
 <main class="page" id="v-ladder" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Ladder</h1>
  <div id="ladder"></div>
 </main>
 
 <main class="page" id="v-account" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1 id="account-title"></h1>
  <div id="account"></div>
 </main>
 
 <main class="page" id="v-invite" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Invite a friend</h1>
  <p>Accounts are by invitation only, and any player can invite someone.</p>
  <form id="invite"><label class="lab" for="invite-email">Their email address</label><input class="field" id="invite-email" type="email" maxlength="254" autocomplete="off" required>
@@ -59,8 +65,66 @@
  <div id="invited"></div>
 </main>
 
+<main class="page" id="v-tutorial" hidden>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <p id="step-count"></p>
+ <h1 id="step-title"></h1>
+ <section data-step="Start a new bot" hidden>
+  <p>A bot is a short Python script that plays Onitama for you. You decide how it should think, a chatbot writes the script, and the site plays it against other bots. You don't need to know any Python.</p>
+  <p>Start by choosing <b>New bot</b> and giving it a name of up to 24 characters. Other players see the name, but never the script.</p>
+  <p>If you haven't played Onitama before, play a game or two against Random first. The rules are beside the board, and you'll have a better idea of what to ask your bot to do.</p>
+ </section>
+ <section data-step="Get a chatbot to write it" hidden>
+  <p>The New bot page has a prompt with everything a chatbot needs to know: the rules, the cards, and what the script has to do.</p>
+  <ol><li>Choose <b>Copy the prompt</b> and paste it into Claude or another chatbot.</li>
+  <li>Near the top, replace the part in square brackets with how you want your bot to play.</li>
+  <li>Send it, then copy the whole script it gives you.</li></ol>
+  <p>Say what matters most, and what should happen when two aims pull in different directions. For example: “Take the enemy master whenever you can. Otherwise keep my master safe. If it's already safe, move whichever student gets closest to the enemy.”</p>
+ </section>
+ <section data-step="Save it and pass the checks" hidden>
+  <p>Paste the script into the box and choose <b>Save and check</b>. The site tries your bot in some odd positions and plays a few quick games. If something is wrong, it says what, and gives you a message to paste back to your chatbot. This is what it looks for:</p>
+  <dl><dt>It answers with a legal move, every time</dt><dd>The site asks your bot for one move at a time. A crash or an illegal move loses the game, so the check includes rare positions, such as having no piece that can move.</dd>
+  <dt>It's quick</dt><dd>A single move can take up to 1 second. For the ladder, moves should take less than 0.02 seconds on average, because every pair of bots plays 1,000 games.</dd>
+  <dt>It uses only what comes with Python</dt><dd>No files, no internet and no extra downloads. Bots run sealed off from everything else, so nobody's script can do any harm.</dd>
+  <dt>It gives a reason for each move</dt><dd>This one is optional, but it's how you'll see what your bot is thinking. Only you can see its reasons.</dd></dl>
+ </section>
+ <section data-step="Play against it" hidden>
+  <p>Play a game against your own bot. After each of its moves, its reason appears above the board, and the steps it went through are listed under it or beside it.</p>
+  <p>Look for moves where the reason and the move don't match what you had in mind. Perhaps it chased a student when it should have protected its master, or it never noticed your threat. Make a note of the position and what you'd rather it did.</p>
+  <p><b>Undo</b> takes you back to try something else, and <b>Hint</b> shows what your bot would do in your place.</p>
+ </section>
+ <section data-step="Improve it" hidden>
+  <p>Choose <b>Edit</b> on your bot, then <b>Copy the prompt</b> under “Improve it with a chatbot”. This prompt includes your current script, its last test result and the rules, so it works in a new chat too.</p>
+  <p>Replace the part in square brackets with what you noticed. One clear change at a time works best, because then you can tell whether it helped. For example: “It left its master where I could take it. Before each move, check what the enemy could do next.”</p>
+  <p>Paste the new script over the old one and save. Your earlier versions are kept at the bottom of that page, so you can always go back.</p>
+ </section>
+ <section data-step="Try it in a test match" hidden>
+  <p>One game doesn't tell you much. A test match plays 100 games in a few seconds: 50 deals of the cards, each played twice with the sides swapped, so neither bot gets the better cards.</p>
+  <p>Start with Random, which your bot should beat easily, and then Greedy, which looks one move ahead. You can also play your own bots against each other. To compare a new idea with the old one, save the new script as a separate bot.</p>
+  <p>Other players' bots aren't available here, because their scripts are private. You meet those on the ladder.</p>
+  <p>The result tells you if the gap is big enough to mean something or could just be luck.</p>
+ </section>
+ <section data-step="Follow a replay" hidden>
+  <p>After a test match, the site picks out a few games worth watching and says why, such as “Fastest loss by master capture”. Tap one to open it, or use the arrow beside any other game.</p>
+  <p>You make your bot's moves for it. The card it chose is lit, with its reason above the board, and the other bot replies by itself. In a loss, look for the move where it went wrong, and read what your bot was thinking at that point. That's what to put in your next prompt.</p>
+  <p>Replays last until you start another test match or close the page.</p>
+ </section>
+ <section data-step="Wait for the ladder" hidden>
+  <p>Every bot that's saved to an account and passes the checks joins the ladder by itself. It updates at about 4 am Sydney time, if anyone's bot has changed. Each pair of bots by different players plays 1,000 games.</p>
+  <p><b>First place</b> goes to the bot whose closest match went best. A bot that beats everyone narrowly is ahead of one that crushes most bots but loses to one. <b>Everyone else</b> is placed by how they did against first place.</p>
+  <p>Here's an example with three players:</p>
+  <table><tr><th>Match</th><th>Result</th></tr><tr><td>Rook v Heron</td><td>520 to 480</td></tr><tr><td>Rook v Crow</td><td>700 to 300</td></tr><tr><td>Crow v Heron</td><td>650 to 350</td></tr></table>
+  <p>Rook comes first, because even its closest match was a win. Heron is second and Crow third, because Heron got closer to Rook, even though Crow beat Heron.</p>
+  <ul><li>Your own bots don't count against each other.</li><li>You can have up to three places, as long as the bots play differently. If two of yours play alike, only the better one is listed.</li><li>Other players see your bot's name, its results and when you last edited it. They can't see its script or its reasons.</li></ul>
+  <p>If you edit your bot, the new version plays in the next update. Then it's back to step 4.</p>
+ </section>
+ <p class="opts" id="step-go"></p>
+ <h2 style="margin-top:36px">All the steps</h2>
+ <ol id="step-list"></ol>
+</main>
+
 <main class="page" id="v-test" hidden>
- <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
+ <nav><b>Onitama</b><a href="#bots">Bots</a><a href="#ladder" class="ladder-link" hidden>Ladder</a><a href="#test">Test match</a><a href="#tutorial">Tutorial</a><a href="#account" class="who-link" hidden>Sign in</a></nav>
  <h1>Test match</h1>
  <p>Two bots play 100 games: 50 card deals, each played twice with the sides swapped.</p>
  <div class="pick"><div><label class="lab" for="bot-a">Your bot</label><select class="field" id="bot-a"></select></div>
@@ -79,6 +143,7 @@
  <div class="acts" id="acts"></div>
 </div>
 <div class="info">
+ <section id="which" hidden></section>
  <section><h2 id="why-title"></h2><p id="whyhead"></p><ol id="why"></ol></section>
  <section id="play-options"><h2>Game options</h2><div class="opts"><button class="btn alt" id="red">Play red</button><button class="btn alt" id="blue">Play blue</button><button class="btn alt" id="again">Same cards again</button></div>
  <p style="margin-top:8px">Changing colour starts a new game.</p>

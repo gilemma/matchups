@@ -96,11 +96,11 @@ const speed = s => s < 0.001 ? "less than 0.001 seconds" : `${s.toFixed(3)} seco
 
 // ---- Pages ------------------------------------------------------------------------------
 let facts = null, token = 0;
-const views = ["bots", "edit", "ladder", "account", "invite", "test", "board"];
+const views = ["bots", "edit", "ladder", "account", "invite", "tutorial", "test", "board"];
 function show(name) {
-  const tab = {bots: "#bots", edit: "#bots", ladder: "#ladder", test: "#test", account: "#account", invite: "#bots"}[name];
+  const tab = {bots: "#bots", edit: "#bots", ladder: "#ladder", test: "#test", account: "#account", invite: "#bots", tutorial: "#tutorial"}[name];
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("here", a.getAttribute("href") === tab);
-  for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); if (name === "board") Sound.start(); else Sound.stop(); }
+  for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); if (name === "board") Sound.start(); else Sound.stop(); drawTour(name); }
 function route() {
   const h = location.hash.slice(1);
   if (h === "rules") return;
@@ -110,9 +110,10 @@ function route() {
   else if (page === "ladder" && account) { drawLadder(); show("ladder"); freshLadder(); }
   else if (page === "account" && server) { drawAccount(); show("account"); }
   else if (page === "invite" && account) { $("invite-said").innerHTML = ""; drawInvites(); show("invite"); }
+  else if (page === "tutorial") { drawTutorial(+id); show("tutorial"); }
   else if (page === "test") { openTest(id); show("test"); }
   else if (page === "play" && find(id)) { show("board"); openPlay(find(id)); }
-  else if (page === "replay" && match?.list[+id - 1]) { show("board"); openReplay(+id - 1); }
+  else if (page === "replay" && !running && match?.list[+id - 1]) { show("board"); openReplay(+id - 1); }
   else { drawBots(); show("bots"); }
   scrollTo(0, 0);
 }
@@ -164,6 +165,7 @@ function drawBots() {
   const go = (b, ok) => ok ? `<a class="btn" href="#play-${b.id}">Play against it</a><a class="btn alt" href="#test-${b.id}">Test match</a>` : "";
   $("mybots").innerHTML = mine().map(b => `<div class="bot"><h3>${esc(b.name)}</h3>${line(b)}<div class="opts">${go(b, usable(b))}<a class="btn alt" href="#edit-${b.id}">Edit</a><button class="btn alt" data-del="${b.id}">Delete</button></div></div>`).join("") || `<div class="bot"><h3>No bots yet</h3><p style="margin:0">Choose New bot to add your first one.</p></div>`;
   $("stock").innerHTML = STOCK.map(b => `<div class="bot"><h3>${b.name}</h3><p>${b.about}</p><div class="opts"><a class="btn" href="#play-${b.id}">Play against it</a><button class="btn alt" data-copy="${b.id}">Start a bot from its code</button></div></div>`).join("");
+  $("welcome").hidden = !!mine().length;
   const others = account?.others || [];
   $("others").innerHTML = others.length ? `<h2 style="margin-top:32px">Other players' bots</h2>` + others.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p style="margin:0">By ${esc(b.by)}. Edited ${when(b.edited)}</p></div>`).join("") : "";
   $("where-saved").innerHTML = account ? "Your bots are saved in your account. Other players see their names and when you last edited them, but not their code."
@@ -200,7 +202,7 @@ $("stock").addEventListener("click", e => { const b = find(e.target.dataset.copy
 let editing = null;
 function openEditor(b) {
   editing = b;
-  $("edit-title").textContent = b ? "Edit " + b.name : "New bot"; $("prompt-box").hidden = !!b;
+  $("edit-title").textContent = b ? "Edit " + b.name : "New bot"; drawImprove(b);
   $("bot-name").value = b?.name || ""; $("bot-code").value = b?.code ?? seedCode ?? ""; seedCode = null;
   $("prompt").textContent = FILES.prompt; $("verdict").innerHTML = b?.check?.problems.length ? verdict(b) : "";
   drawVersions(b);
@@ -221,6 +223,23 @@ async function copy(button, text) {
   setTimeout(() => button.textContent = was, 2500);
 }
 $("copy-prompt").addEventListener("click", e => copy(e.target, FILES.prompt));
+const improveText = b => `Here is my Python bot for the board game Onitama. Improve it, and give me the whole script again, not just the changed part.
+
+WHAT I WANT CHANGED
+[Describe what you noticed and what it should do instead. For example: "It left its master where I could take it. Before each move, check what the enemy could do next."]
+${b.last ? `
+HOW IT'S DOING
+In its last test it won ${b.last.won}, lost ${b.last.lost} and drew ${b.last.drawn} against ${b.last.name}.
+` : ""}
+${FILES.prompt.slice(FILES.prompt.indexOf("THE SCRIPT\n")).trim()}
+
+MY BOT AS IT IS NOW
+${b.code}`;
+function drawImprove(b) {
+  const fine = !!b && usable(b);
+  $("prompt-box").hidden = !!b; $("improve-box").hidden = !fine; $("improve").textContent = fine ? improveText(b) : "";
+}
+$("copy-improve").addEventListener("click", e => copy(e.target, improveText(editing)));
 const repairText = b => `The website that runs my Onitama bot found ${b.check.problems.length > 1 ? "these problems" : "this problem"}:\n\n${b.check.problems.map(p => "- " + p).join("\n")}\n\nFix the script and give me the whole thing again, not just the changed part.\n\n${b.code}`;
 function verdict(b) {
   const c = b.check;
@@ -250,7 +269,7 @@ $("save").addEventListener("click", async () => {
   $("save").disabled = false;
   const kept = save();
   if (at !== token) return;
-  $("edit-title").textContent = "Edit " + name; $("prompt-box").hidden = true;
+  $("edit-title").textContent = "Edit " + name; drawImprove(b);
   $("verdict").innerHTML = verdict(b) + (kept ? "" : `<p class="bad-note">This browser wouldn't save the bot, so it will be lost when you close the page.</p>`);
   drawVersions(b);
 });
@@ -263,7 +282,7 @@ async function saveToAccount(name, code, say) {
   catch (e) { $("save").disabled = false; if (at === token) say(`It isn't saved. ${e.message}`); return; }
   $("save").disabled = false;
   if (at !== token) return;
-  editing = b; $("edit-title").textContent = "Edit " + b.name; $("prompt-box").hidden = true;
+  editing = b; $("edit-title").textContent = "Edit " + b.name; drawImprove(b);
   $("verdict").innerHTML = verdict(b); drawVersions(b);
 }
 
@@ -315,7 +334,7 @@ $("account").addEventListener("submit", async e => {
   e.preventDefault();
   const button = e.target.querySelector("button"), make = !!(ticket || server.empty), name = $("who").value;
   button.disabled = true;
-  try { welcome(await call("enter", {create: make, name, password: $("secret").value, invite: ticket})); ticket = null; location.hash = "bots"; }
+  try { welcome(await call("enter", {create: make, name, password: $("secret").value, invite: ticket})); ticket = null; location.hash = make ? "tutorial" : "bots"; }
   catch (err) { button.disabled = false; $("account").querySelector("[role=status]").innerHTML = `<p class="bad-note">${esc(err.message)}</p>`; }
 });
 $("account").addEventListener("click", async e => {
@@ -346,6 +365,37 @@ $("invite").addEventListener("submit", async e => {
 });
 $("invited").addEventListener("click", e => { const email = e.target.dataset.cancel; if (email) changeInvites(e.target, "invite/cancel", email, "<p>Cancelled. The link in that email no longer works.</p>"); });
 
+// ---- Tutorial -----------------------------------------------------------------------------
+// The words are in index.html. While someone does a step, a strip at the top of the page says
+// which one it is and leads back. {on, at} is remembered, so that the tutorial can wait.
+const STEPS = [...document.querySelectorAll("[data-step]")], tour = store.tour ||= {on: false, at: 1};
+const latest = () => mine().filter(usable).sort((x, y) => y.edited - x.edited)[0];
+const withBot = (label, page) => () => { const b = latest(); return b ? [label.replace("%", b.name), page + b.id] : ["Save a bot first", "tutorial-3"]; };
+const DO = [
+  [() => ["Start a new bot", "new"], "Give your bot a name."],
+  [() => ["Go to the prompt", "new"], "Copy the prompt, add your strategy, and send it to a chatbot."],
+  [() => latest() ? [`Edit ${latest().name}`, "edit-" + latest().id] : ["Paste in the script", "new"], "Paste the script, then choose Save and check."],
+  [withBot("Play against %", "play-"), "Read its reason after each move, and note anything you'd change."],
+  [withBot("Improve %", "edit-"), "Copy the prompt, say what to change, and save the new script."],
+  [withBot("Test %", "test-"), "Pick an opponent and play 100 games."],
+  [() => match?.list.length && !running ? ["Choose a game", "test"] : ["Run a test match first", "tutorial-6"], "Open one of the games worth watching."],
+  [() => account ? ["See the ladder", "ladder"] : server ? ["Sign in to join the ladder", "account"] : ["Back to your bots", "bots"], "Your bot joins at the next update, about 4 am Sydney time."],
+];
+function drawTutorial(n) {
+  n = STEPS[n - 1] ? n : tour.at; tour.at = n; tour.on = false; save();
+  $("step-count").textContent = `Tutorial, step ${n} of ${STEPS.length}`; $("step-title").textContent = STEPS[n - 1].dataset.step;
+  STEPS.forEach((s, i) => s.hidden = i !== n - 1);
+  const [label, page] = DO[n - 1][0]();
+  $("step-go").innerHTML = `<a class="btn" ${page.startsWith("tutorial") ? "" : "data-go"} href="#${page}">${esc(label)}</a>` + (n < STEPS.length ? `<a class="btn alt" href="#tutorial-${n + 1}">Next step</a>` : "") + (n > 1 ? `<a class="btn alt" href="#tutorial-${n - 1}">Back a step</a>` : "");
+  $("step-list").innerHTML = STEPS.map((s, i) => `<li>${i === n - 1 ? `<b>${s.dataset.step}</b>` : `<a href="#tutorial-${i + 1}">${s.dataset.step}</a>`}</li>`).join("");
+}
+$("step-go").addEventListener("click", e => { if ("go" in e.target.dataset) { tour.on = true; save(); } });
+function drawTour(page) {
+  const n = tour.at; $("tour").hidden = !tour.on || page === "tutorial"; if ($("tour").hidden) return;
+  $("tour").innerHTML = `<p><b>Step ${n} of ${STEPS.length}.</b> ${DO[n - 1][1]}</p><div>${n < STEPS.length ? `<a href="#tutorial-${n + 1}">Next step</a>` : ""}<a href="#tutorial-${n}">Read it again</a><button id="tour-close">${n < STEPS.length ? "Close" : "Finish"}</button></div>`;
+}
+$("tour").addEventListener("click", e => { if (e.target.id === "tour-close") { if (tour.at === STEPS.length) tour.at = 1; tour.on = false; save(); $("tour").hidden = true; } });
+
 // ---- Test match ----------------------------------------------------------------------------
 let match = null, running = false;
 function openTest(id) {
@@ -362,6 +412,48 @@ function why(g) { // How a lost or won game ended, in words
   if (g.failed.length) { const s = g.failed[0]; return `${(s === g.seat ? match.a : match.b).name} ${g.reason.replace(s + " ", "")}`; }
   return `${winner} ${g.reason}`;
 }
+const ARROW = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+// How a game ended, and how many students ahead or behind the first bot was at its best and worst.
+function story(g) {
+  const left = {}; for (const side of ["red", "blue"]) left[side] = new Set([g.deal.pieces[side].master, ...g.deal.pieces[side].students]);
+  let side = g.deal.to_move, best = 0, worst = 0, taken = false; const foe = g.seat === "red" ? "blue" : "red", master = {red: g.deal.pieces.red.master, blue: g.deal.pieces.blue.master};
+  for (const m of g.moves) {
+    const them = side === "red" ? "blue" : "red";
+    if (m.from) {
+      left[side].delete(m.from); left[side].add(m.to); if (master[side] === m.from) master[side] = m.to;
+      if (m.to === master[them]) { taken = true; break; } // the game is over, so this isn't a student
+      left[them].delete(m.to);
+    }
+    const lead = left[g.seat].size - left[foe].size; best = Math.max(best, lead); worst = Math.min(worst, lead); side = them;
+  }
+  return {end: g.failed.length ? "rule" : !g.winner ? "draw" : taken ? "capture" : "temple", best, worst};
+}
+// Picks a few games that stand out, each with a note saying how.
+function highlights(list) {
+  const all = list.map((g, i) => ({i, long: g.moves.length, won: g.winner === g.seat, lost: !!g.winner && g.winner !== g.seat, ...story(g)})), picked = [];
+  // The game with the highest score gets the note. If several share it, the note says so.
+  const add = (group, score, note, only = note) => {
+    if (!group.length) return;
+    const top = Math.max(...group.map(score)), tied = group.filter(x => score(x) === top), x = tied.find(x => !picked.some(p => p.i === x.i)); if (!x) return;
+    const text = group.length === 1 ? only : note; picked.push({i: x.i, note: tied.length > 1 && text === note ? "Joint " + text[0].toLowerCase() + text.slice(1) : text});
+  };
+  const lost = all.filter(x => x.lost), won = all.filter(x => x.won), by = (group, end) => group.filter(x => x.end === end), short = x => -x.long;
+  const students = n => `${n} students`, lead = Math.max(0, ...lost.map(x => x.best)), hole = Math.max(0, ...won.map(x => -x.worst));
+  add(by(lost, "capture"), short, "Fastest loss by master capture", "Only loss by master capture");
+  add(by(lost, "temple"), short, "Fastest loss at the temple", "Only loss at the temple");
+  add(by(lost, "rule"), short, "Fastest loss by breaking a rule", "Only loss by breaking a rule");
+  if (lead > 1) add(lost, x => x.best, `Biggest lead thrown away: ${students(lead)}`);
+  if (lost.length > 2) add(lost, x => x.long, "Longest fight before losing");
+  if (lost.length > 4) { // The middle game among losses that ended the usual way
+    const usual = ["capture", "temple", "rule"].map(end => by(lost, end)).sort((x, y) => y.length - x.length)[0].filter(x => !picked.some(p => p.i === x.i)).sort((x, y) => x.long - y.long);
+    if (usual.length > 2) picked.push({i: usual[usual.length >> 1].i, note: "Typical loss"});
+  }
+  if (hole > 1) add(won, x => -x.worst, `Biggest comeback: from ${students(hole)} behind`);
+  add([...by(won, "capture"), ...by(won, "temple")], short, "Fastest win", "Only win");
+  if (won.length > 2) add(won, x => x.long, "Longest fight before winning");
+  add(by(all, "draw"), () => 1, "A draw", "Only draw");
+  return picked.map(p => p.note === "Joint a draw" ? {...p, note: "A draw, after 300 moves"} : p);
+}
 function drawMatch() {
   const box = $("outcome"); if (!match) { box.innerHTML = ""; return; }
   const {a, b, list} = match, won = list.filter(g => g.winner === g.seat).length, drawn = list.filter(g => !g.winner).length, lost = list.length - won - drawn, n = list.length;
@@ -375,8 +467,11 @@ function drawMatch() {
     h += "</div>";
     const groups = {}; list.filter(g => g.winner && g.winner !== g.seat).forEach(g => (groups[why(g)] ||= []).push(g));
     if (lost) h += `<div class="panel"><h2>Why ${esc(a.name)} lost</h2><ul>${Object.entries(groups).sort((x, y) => y[1].length - x[1].length).map(([w, gs]) => `<li>${gs.length} ${gs.length > 1 ? "games" : "game"}: ${esc(w)}</li>`).join("")}</ul></div>`;
-    if (n) h += `<h2>Play a game back</h2><p>You make ${esc(a.name)}'s moves and see its reasons. Losses come first, shortest at the top.</p><ol class="games">` + list.map((g, i) => [g, i]).sort(([x], [y]) => (x.winner === x.seat) - (y.winner === y.seat) || x.moves.length - y.moves.length)
-      .map(([g, i]) => `<li><button data-i="${i + 1}"><span>Game ${i + 1}</span><span><b>${!g.winner ? "Drew" : g.winner === g.seat ? "Won" : "Lost"}.</b> ${esc(why(g))}</span><span>${g.moves.length} moves</span></button></li>`).join("") + "</ol>";
+    const best = highlights(list), row = (i, left, text, right) => `<li><button data-i="${i + 1}" aria-label="Replay game ${i + 1}"><span>${left}</span><span>${text}</span><span>${right}</span>${ARROW}</button></li>`;
+    const ended = g => !g.winner ? "Drew" : g.winner === g.seat ? "Won" : "Lost";
+    if (best.length) h += `<div class="panel"><h2>Games worth watching</h2><p>You make ${esc(a.name)}'s moves and see its reasons.</p><ol class="games">${best.map(({i, note}) => row(i, `Game ${i + 1}`, `<b>${esc(note)}</b>`, `${ended(list[i])}, ${list[i].moves.length} moves`)).join("")}</ol></div>`;
+    if (n) h += `<h2 style="margin-top:32px">Every game</h2><p>Losses come first, shortest at the top.</p><ol class="games">` + list.map((g, i) => [g, i]).sort(([x], [y]) => (x.winner === x.seat) - (y.winner === y.seat) || x.moves.length - y.moves.length)
+      .map(([g, i]) => row(i, `Game ${i + 1}`, `<b>${ended(g)}.</b> ${esc(why(g))}`, `${g.moves.length} moves`)).join("") + "</ol>";
   }
   box.innerHTML = h;
 }
@@ -460,7 +555,7 @@ let G = null, bot = null, now = null, sel = null, picked = null, note = "", trou
 // G: {me, deal, moves, reasons}. now: what Python says about the position, or null while it works.
 async function openPlay(b) {
   bot = b; replay = null; G = store.games[b.id] || null; sel = picked = null; note = trouble = "";
-  $("back").href = "#bots"; $("back").textContent = "Back to bots"; $("play-options").hidden = false; $("danger").checked = store.danger;
+  $("back").href = "#bots"; $("back").textContent = "Back to bots"; $("play-options").hidden = false; $("which").hidden = true; $("danger").checked = store.danger;
   $("acts").innerHTML = `<button class="btn alt" id="undo">Undo</button><button class="btn alt" id="hint">Hint</button><button class="btn" id="fresh">New game</button>`;
   say("Setting up the board."); 
   if (G) { setBoard(G.me); await refresh(); } else await begin("red", null, "red");
@@ -556,6 +651,7 @@ $("danger").addEventListener("change", e => { store.danger = e.target.checked; s
 async function openReplay(i) {
   const at = token, g = match.list[i], a = match.a.name, b = match.b.name;
   replay = {g, i: 0, number: i + 1, a, b}; $("play-options").hidden = true;
+  const special = highlights(match.list).find(h => h.i === i); $("which").hidden = !special; if (special) $("which").innerHTML = `<h2>${esc(special.note)}</h2><p style="margin:0">Game ${i + 1} of ${match.list.length}</p>`;
   $("back").href = "#test"; $("back").textContent = "Back to the match";
   $("acts").innerHTML = `<button class="btn alt" id="first">Start again</button><button class="btn alt" id="prev">Back a move</button><button class="btn" id="next">Next move</button>`;
   say("Setting up the board."); facts ||= await Python.ask("facts");

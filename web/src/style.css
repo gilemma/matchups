@@ -75,7 +75,7 @@ textarea.field{font:14px/1.45 ui-monospace,Consolas,monospace;height:340px;resiz
 .pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 16px}
 .bar{height:14px;border-radius:2px;overflow:hidden;display:flex;background:var(--bg);margin:10px 0}.bar i{display:block;background:var(--green)}.bar i+i{background:var(--red);margin-left:auto}
 .big{font-size:26px;font-weight:700;line-height:1.15;margin:0 0 4px}
-.games{list-style:none;padding:0;margin:10px 0 0}.games button{display:grid;grid-template-columns:86px 1fr auto;gap:10px;width:100%;text-align:left;padding:11px 4px;border-bottom:1px solid color-mix(in srgb,var(--ink) 25%,transparent);min-height:44px}
+.games{list-style:none;padding:0;margin:10px 0 0}.games button{display:grid;grid-template-columns:76px 1fr auto 20px;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 4px;border-bottom:1px solid color-mix(in srgb,var(--ink) 25%,transparent);min-height:44px}
 .games b{font-weight:700}.games button:hover{background:var(--bg)}
 details summary{cursor:pointer;font-weight:700;padding:10px 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);color:var(--plum);border-radius:4px;padding:12px;font:13px/1.45 ui-monospace,Consolas,monospace;max-height:360px;overflow:auto}
@@ -85,3 +85,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .place{font-size:30px;font-weight:700;line-height:1}.ranks .mine{border-left:4px solid var(--accent);padding-left:13px}
 @media(max-width:480px){nav b{width:100%}}
 #mute{color:var(--soft);padding:10px 0;font-size:15px}#sound input[type=range]{width:100%;max-width:280px;height:32px;accent-color:var(--accent)}#sound a{color:inherit}
+.games svg{width:20px;height:20px;color:var(--soft)}.games button:hover svg{color:var(--accent)}.panel .games{margin-top:0}.panel .games li:last-child{margin:0}.panel .games li:last-child button{border:0}
+@media(max-width:480px){.games button{grid-template-columns:1fr 20px;gap:0 10px}.games button span{grid-column:1}.games svg{grid-area:1/2/4/3}.games button span:not(:nth-child(2)){font-size:15px;color:var(--soft)}}
+#tour{background:var(--accent);color:var(--on-accent);padding:8px 16px;display:flex;flex-wrap:wrap;justify-content:center;gap:0 24px}#tour p{margin:0;padding:4px 0}#tour div{display:flex;gap:20px}#tour a,#tour button{color:inherit;font-weight:700;padding:4px 0;text-decoration:underline;text-underline-offset:3px}
+#step-count{margin:30px 0 0;color:var(--soft)}#v-tutorial h1{margin:0 0 14px}#v-tutorial section{max-width:680px}#v-tutorial section>*{margin-bottom:14px}#v-tutorial dt{font-weight:700}#v-tutorial dd{margin:0 0 12px}#step-list a{color:inherit}
+table{border-collapse:collapse}th,td{text-align:left;padding:7px 28px 7px 0;border-bottom:1px solid var(--rule)}
