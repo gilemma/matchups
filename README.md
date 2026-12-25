@@ -47,6 +47,16 @@ To try the online version on your own computer you need Node 22:
 
 `npm test` checks the accounts.
 
+### The ladder
+
+GitHub runs `ladder/run.py` at about 4 am Sydney time, as `.github/workflows/ladder.yml`
+says, and after a change to the ladder's own code. It plays only the matches that new or
+edited bots need. Each bot runs in its own sealed Docker box, with no internet and no view
+of its opponent, and `ladder/referee.py` checks every move. The site lets the job in because
+GitHub signs a note for it, so there is no password to look after.
+
+This repository's logs are public, so the job must never print anything about a bot.
+
 ## Making a bot
 
 Give Claude [BOT_GUIDE.md](BOT_GUIDE.md) and describe how you want the bot to play.
@@ -58,6 +68,7 @@ two moves ahead.
 ## Folders
 
 - `bots/`: one folder per bot, each with a `bot.py`. This is the part to change.
+- `ladder/`: plays the online ladder's matches and works out the places.
 - `core/`: the shared code. `onitama.py` holds the rules, `bot.py` runs a bot
   program, and `match.py` plays the games. Only `onitama.py` knows the rules.
 

@@ -78,3 +78,6 @@ details summary{cursor:pointer;font-weight:700;padding:10px 0}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--paper);color:var(--plum);border-radius:8px;padding:12px;font:13px/1.45 ui-monospace,Consolas,monospace;max-height:360px;overflow:auto}
 a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 #account input{max-width:420px}#where-saved a{color:inherit;font-weight:700}
+.ranks{list-style:none;padding:0;margin:0 0 20px}.ranks li{display:grid;grid-template-columns:44px 1fr;align-items:start}.ranks p{margin:2px 0}
+.place{font-size:30px;font-weight:900;line-height:1}.ranks .mine{outline:3px solid var(--ink);outline-offset:-3px}
+@media(max-width:480px){nav b{width:100%}}

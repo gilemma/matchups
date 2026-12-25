@@ -75,7 +75,8 @@ async function call(path, body) {
   return d;
 }
 function welcome(d) { server = d; account = d.player ? d : null; drawLinks(); }
-function drawLinks() { for (const a of document.querySelectorAll(".who-link")) { a.hidden = !server; a.textContent = account ? account.player : "Sign in"; } }
+function drawLinks() { for (const a of document.querySelectorAll(".who-link")) { a.hidden = !server; a.textContent = account ? account.player : "Sign in"; }
+  for (const a of document.querySelectorAll(".ladder-link")) a.hidden = !account; }
 // Sends one bot to the account, and keeps the copy that comes back.
 async function push(b, parts) {
   const {bot} = await call("bot", {id: b.id, edited: b.edited, ...parts});
@@ -95,7 +96,7 @@ const speed = s => s < 0.001 ? "less than 0.001 seconds" : `${s.toFixed(3)} seco
 
 // ---- Pages ------------------------------------------------------------------------------
 let facts = null, token = 0;
-const views = ["bots", "edit", "account", "test", "board"];
+const views = ["bots", "edit", "ladder", "account", "test", "board"];
 function show(name) { for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); }
 function route() {
   const h = location.hash.slice(1);
@@ -103,6 +104,7 @@ function route() {
   token++; clearTimeout(timer);
   const [page, ...rest] = h.split("-"), id = rest.join("-");
   if (page === "new" || (page === "edit" && find(id))) { openEditor(page === "new" ? null : find(id)); show("edit"); }
+  else if (page === "ladder" && account) { drawLadder(); show("ladder"); freshLadder(); }
   else if (page === "account" && server) { drawAccount(); show("account"); }
   else if (page === "test") { openTest(id); show("test"); }
   else if (page === "play" && find(id)) { show("board"); openPlay(find(id)); }
@@ -221,6 +223,22 @@ async function saveToAccount(name, code, say) {
   if (at !== token) return;
   editing = b; $("edit-title").textContent = "Edit " + b.name; $("prompt-box").hidden = true;
   $("verdict").innerHTML = verdict(b); drawVersions(b);
+}
+
+// ---- Ladder -------------------------------------------------------------------------------
+async function freshLadder() {
+  const at = token;
+  try { const d = await call("me"); if (at === token && d.player) { account.ladder = d.ladder; account.others = d.others; drawLadder(); } } catch {}
+}
+function drawLadder() {
+  const l = account.ladder;
+  const how = `<details><summary>How the ladder works</summary><p>Bots play 1,000 games against every other player's bots. The champion is the bot whose closest match went best. Everyone else is placed by their result against the champion.</p><p>Bots by the same player don't count against each other. Each player can have up to three places, one for each style of play.</p><p>The ladder updates at about 4 am Sydney time, if a bot has changed.</p></details>`;
+  if (!l) { $("ladder").innerHTML = "<p>The first ladder hasn't been played yet. Any bot you save as ready will join it.</p>" + how; return; }
+  const score = r => `${r.won} to ${r.lost}${r.drawn ? `, ${r.drawn} drawn` : ""}`;
+  $("ladder").innerHTML = `<p>Updated ${when(l.at)}.</p><ol class="ranks">` + l.rows.map((r, i) => `<li class="bot${r.mine ? " mine" : ""}"><span class="place">${i + 1}</span><div><h3>${esc(r.name)}</h3>
+    <p>${r.house ? "House bot" : `By ${esc(r.by)}. Edited ${when(r.edited)}`}</p><p>${r.champion ? `<b>Champion.</b> Its closest match was ${score(r)} against ${esc(r.against)}.` : `${score(r)} against ${esc(r.against)}`}</p>${r.changed ? `<p class="bad-note">Its script has changed since. The new one plays in the next update.</p>` : ""}</div></li>`).join("") + "</ol>"
+    + (l.rows.length ? "" : "<p>Nobody is on the ladder yet.</p>")
+    + (l.notes.length ? `<div class="panel"><h2>Your bots that aren't on it</h2>${l.notes.map(n => `<p><b>${esc(n.name)}.</b> ${esc(n.text)}</p>`).join("")}<p style="margin:0;font-size:15px">Only you can see this.</p></div>` : "") + how;
 }
 
 // ---- Account ------------------------------------------------------------------------------

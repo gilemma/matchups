@@ -9,8 +9,12 @@ import {setEnvironmentContext} from "@netlify/blobs";
 import {BlobsServer} from "@netlify/blobs/server";
 import * as api from "./functions/api.mjs";
 import * as enter from "./functions/enter.mjs";
+import * as ladder from "./functions/ladder.mjs";
+import {respond} from "./lib/accounts.mjs";
+import {job} from "./lib/ladder.mjs";
 
-export async function start(port = 0, page = fileURLToPath(new URL("../web/onitama.html", import.meta.url))) {
+// `openLadder` lets tests play the part of the ladder job without GitHub's signature.
+export async function start(port = 0, page = fileURLToPath(new URL("../web/onitama.html", import.meta.url)), openLadder = false) {
   const blobs = new BlobsServer({directory: await mkdtemp(join(tmpdir(), "onitama-")), token: "local"});
   const {port: blobPort} = await blobs.start(), url = `http://localhost:${blobPort}`;
   setEnvironmentContext({edgeURL: url, uncachedEdgeURL: url, siteID: "local", token: "local"});
@@ -19,7 +23,8 @@ export async function start(port = 0, page = fileURLToPath(new URL("../web/onita
     if (!path.startsWith("/api/")) return r.writeHead(200, {"content-type": "text/html; charset=utf-8"}).end(await readFile(page));
     const parts = []; for await (const p of q) parts.push(p);
     const request = new Request(address, {method: q.method, headers: q.headers, ...(q.method === "GET" ? {} : {body: Buffer.concat(parts)})});
-    const answer = await (path === enter.config.path && q.method === "POST" ? enter : api).default(request);
+    const answer = await (openLadder && path.startsWith("/api/ladder/") ? {default: r => respond(r => job(r, () => {}), r, false)}
+      : ladder.config.path.includes(path) ? ladder : path === enter.config.path && q.method === "POST" ? enter : api).default(request);
     r.writeHead(answer.status, Object.fromEntries(answer.headers)).end(Buffer.from(await answer.arrayBuffer()));
   });
   await new Promise(done => web.listen(port, "127.0.0.1", done));

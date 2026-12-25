@@ -1,0 +1,24 @@
+# Plays the ladder's matches at 4:07 am Sydney time, if a bot has changed since last time.
+name: Ladder
+on:
+  schedule:
+    - cron: "7 4 * * *"
+      timezone: Australia/Sydney
+  push:
+    branches: [main]
+    paths: [ladder/**, core/**, web/src/bots/greedy.py, .github/workflows/ladder.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write # proves to the site that this job runs from this repository
+concurrency: ladder
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker pull --quiet python:3.13-slim
+      - run: python3 ladder/run.py

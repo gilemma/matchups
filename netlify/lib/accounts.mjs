@@ -5,26 +5,28 @@
 //   bots/<player>/<bot>          a bot as it is now, deleted ones included
 //   old/<player>/<bot>/<time>    every earlier version of its code, never removed
 //   settings                     the owner and the invite code
+//   ladder/...                   see ladder.mjs
 
 import {createHash, randomBytes, scrypt, timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
 import {getStore} from "@netlify/blobs";
+import {ladderFor} from "./ladder.mjs";
 
 const DAY = 864e5, SESSION_DAYS = 90, MAX_CODE = 100_000, MAX_BODY = 400_000, MAX_BOTS = 200;
 const COOKIE = "onitama";
 const stretch = promisify(scrypt);
 
 class Refusal extends Error { constructor(status, message) { super(message); this.status = status; } }
-const refuse = (status, message) => { throw new Refusal(status, message); };
-const answer = (body, headers = {}) => Response.json(body, {headers: {"cache-control": "no-store", ...headers}});
+export const refuse = (status, message) => { throw new Refusal(status, message); };
+export const answer = (body, headers = {}) => Response.json(body, {headers: {"cache-control": "no-store", ...headers}});
 
-const files = () => getStore({name: "arena", consistency: "strong"});
-const read = path => files().get(path, {type: "json"});
+export const files = () => getStore({name: "arena", consistency: "strong"});
+export const read = path => files().get(path, {type: "json"});
 const scramble = text => createHash("sha256").update(text).digest("hex");
 const keyOf = name => name.toLowerCase();
 const inviteCode = () => randomBytes(5).toString("hex");
 
-async function under(prefix) {
+export async function under(prefix) {
   const {blobs} = await files().list({prefix});
   return (await Promise.all(blobs.map(b => read(b.key)))).filter(Boolean);
 }
@@ -93,6 +95,7 @@ async function overview(person) {
   return {
     player: person.name, bots: everyone.filter(b => b.player === me).sort((a, b) => a.made - b.made),
     others: everyone.filter(b => b.player !== me && !b.deleted).map(b => ({name: b.name, by: b.by, edited: b.edited})).sort((a, b) => b.edited - a.edited),
+    ladder: await ladderFor(me, everyone),
     ...(settings.owner === me ? {invite: settings.invite} : {}),
   };
 }
@@ -144,17 +147,17 @@ async function oldVersions(request) {
 }
 
 // ---- Requests ----------------------------------------------------------------------------
-async function bodyOf(request) {
+export async function bodyOf(request, limit = MAX_BODY) {
   const text = await request.text();
-  if (text.length > MAX_BODY) refuse(413, "That's too big to save.");
+  if (text.length > limit) refuse(413, "That's too big to save.");
   try { const body = JSON.parse(text); if (body && typeof body === "object") return body; } catch {}
   return refuse(400, "The site sent something it shouldn't have. Reload the page.");
 }
 
 // Runs one action, and turns a refusal into a message that the page can show.
-export async function respond(action, request) {
+export async function respond(action, request, fromPage = true) {
   try {
-    if (request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) refuse(403, "That didn't come from this site.");
+    if (fromPage && request.method !== "GET" && request.headers.get("origin") !== new URL(request.url).origin) refuse(403, "That didn't come from this site.");
     return await action(request);
   } catch (e) {
     if (e instanceof Refusal) return Response.json({error: e.message}, {status: e.status, headers: {"cache-control": "no-store"}});
