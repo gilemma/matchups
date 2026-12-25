@@ -97,7 +97,10 @@ const speed = s => s < 0.001 ? "less than 0.001 seconds" : `${s.toFixed(3)} seco
 // ---- Pages ------------------------------------------------------------------------------
 let facts = null, token = 0;
 const views = ["bots", "edit", "ladder", "account", "test", "board"];
-function show(name) { for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); }
+function show(name) {
+  const tab = {bots: "#bots", edit: "#bots", ladder: "#ladder", test: "#test", account: "#account"}[name];
+  for (const a of document.querySelectorAll("nav a")) a.classList.toggle("here", a.getAttribute("href") === tab);
+  for (const v of views) $("v-" + v).hidden = v !== name; document.body.classList.toggle("board", name === "board"); }
 function route() {
   const h = location.hash.slice(1);
   if (h === "rules") return;
@@ -334,12 +337,12 @@ $("run").addEventListener("click", async () => {
 });
 
 // ---- The board, shared by games and replays --------------------------------------------------
-const COL = {red: ["#d3202f","#9c1220","#f2616b"], blue: ["#2546a8","#162c74","#5f7fe0"]};
+const COL = {red: ["#b84f43","#8b352d","#dd9a8d"], blue: ["#46668e","#2c4666","#94b0cd"]};
 function piece(side, master) {
   const [c, d, l] = COL[side];
   return `<svg viewBox="0 0 60 60" aria-hidden="true"><ellipse cx="32" cy="53" rx="${master ? 21 : 16}" ry="4" fill="#0003"/>` + (master
-  ? `<path d="M11 52Q15 28 30 24Q45 28 49 52Z" fill="${c}"/><path d="M30 24Q45 28 49 52H34Z" fill="${d}"/><path d="M22 31L30 42L38 31" fill="none" stroke="#fff" stroke-width="3"/><circle cx="30" cy="20" r="9" fill="#ffdfc4"/><path d="M8 19Q24 13 30 3Q36 13 52 19Q30 25 8 19Z" fill="#ffd34d" stroke="${d}" stroke-width="1.5"/><path d="M30 3Q36 13 52 19Q42 22 32 22Z" fill="#d99a1e"/>`
-  : `<path d="M16 52Q18 34 30 31Q42 34 44 52Z" fill="${c}"/><path d="M30 31Q42 34 44 52H33Z" fill="${d}"/><circle cx="30" cy="25" r="8" fill="#ffdfc4"/><path d="M22 23a8 8 0 0 1 16 0Z" fill="${d}"/><path d="M21 22H39V26H21Z" fill="${l}"/>`) + "</svg>";
+  ? `<path d="M11 52Q15 28 30 24Q45 28 49 52Z" fill="${c}"/><path d="M30 24Q45 28 49 52H34Z" fill="${d}"/><path d="M22 31L30 42L38 31" fill="none" stroke="#fff" stroke-width="3"/><circle cx="30" cy="20" r="9" fill="#efd8c0"/><path d="M8 19Q24 13 30 3Q36 13 52 19Q30 25 8 19Z" fill="#dcc489" stroke="${d}" stroke-width="1.5"/><path d="M30 3Q36 13 52 19Q42 22 32 22Z" fill="#b99a57"/>`
+  : `<path d="M16 52Q18 34 30 31Q42 34 44 52Z" fill="${c}"/><path d="M30 31Q42 34 44 52H33Z" fill="${d}"/><circle cx="30" cy="25" r="8" fill="#efd8c0"/><path d="M22 23a8 8 0 0 1 16 0Z" fill="${d}"/><path d="M21 22H39V26H21Z" fill="${l}"/>`) + "</svg>";
 }
 const gate = side => `<svg class="gate" viewBox="0 0 60 60" aria-hidden="true"><g fill="${COL[side][0]}"><path d="M4 8Q30 16 56 8V17Q30 23 4 17Z"/><path d="M12 27H48V33H12Z"/><path d="M14 19H21V56H13ZM39 19H46L47 56H39Z"/></g></svg>`;
 function miniGrid(name, side, flip) {
