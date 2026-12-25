@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Bots run under this policy too. It stops them contacting anywhere else, and it lets the
+     page run only its own script, which build.py describes with a hash. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '{{HASH}}' 'wasm-unsafe-eval' {{PYODIDE}}; worker-src data: {{PYODIDE}}; connect-src 'self' {{PYODIDE}}; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; form-action 'none'; base-uri 'none'">
 <title>Onitama bot arena</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
 <style>

@@ -10,12 +10,19 @@ const Python = (() => {
   // A data: address works when the page is opened as a plain file, and it also keeps
   // bots away from the page's saved data.
   const url = "data:text/javascript;charset=utf-8," + encodeURIComponent(FILES.worker);
+  // A bot could break out of Python and send the page a made-up answer. The page writes most
+  // answers into itself, so only plain words get through. FREE holds text that is always escaped.
+  const FREE = new Set(["reason", "reasons", "problems", "error", "broken", "failed", "beat"]);
+  const plain = (v, key) => typeof v === "string" ? FREE.has(key) || /^[\w .'-]*$/.test(v)
+    : Array.isArray(v) ? v.every(x => plain(x, key))
+    : !v || typeof v !== "object" || Object.entries(v).every(([k, x]) => /^\w*$/.test(k) && plain(x, k));
   function fail(message) { for (const w of waiting.values()) w.no(new Error(message)); waiting.clear(); }
   function start() {
     isReady = false;
     worker = new Worker(url, {type: "module"});
     worker.onmessage = ({data: d}) => {
       heard = Date.now();
+      if (!plain(d)) return restart("A bot tried to interfere with this page, so it was stopped.");
       if (d.ready) { isReady = true; $("load").hidden = true; }
       else if (d.failed) { $("load").hidden = false; $("load").textContent = "Python couldn't load. Check your internet connection, then reload this page."; fail("Python couldn't load"); }
       else if (d.beat) last = d.beat;

@@ -4,6 +4,8 @@
     python web/build.py --public   leaves it out, for a copy that others can open
 """
 
+import base64
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -35,8 +37,11 @@ if (SRC / "bots/pilgrim.py").exists() and "--public" not in sys.argv:
     files["pilgrim"] = read(SRC / "bots/pilgrim.py")
 
 page = read(SRC / "index.html")
-for mark, text in (("{{STYLE}}", read(SRC / "style.css")), ("{{APP}}", read(SRC / "app.js")),
+for mark, text in (("{{PYODIDE}}", PYODIDE), ("{{STYLE}}", read(SRC / "style.css")), ("{{APP}}", read(SRC / "app.js")),
                    ("{{FILES}}", json.dumps(files).replace("</", "<\\/"))):
     page = page.replace(mark, text)
+script = page.split("<script>")[1].split("</script>")[0]
+digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+page = page.replace("{{HASH}}", "sha256-" + digest, 1)
 (HERE / "onitama.html").write_text(page, encoding="utf-8")
 print("Built", HERE / "onitama.html")
