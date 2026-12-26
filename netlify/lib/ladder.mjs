@@ -2,6 +2,7 @@
 //
 //   ladder/saved   match results by script version, so that only new matches are played
 //   ladder/table   the finished ladder
+//   ladder/checked when the job last looked, even if no bot had changed
 
 import {createHash, createPublicKey, verify} from "node:crypto";
 import {answer, bodyOf, files, read, refuse, under} from "./accounts.mjs";
@@ -13,7 +14,7 @@ const HOUSE = {"house/greedy": "Greedy"};
 
 export const version = code => createHash("sha256").update(code).digest("hex").slice(0, 32);
 const idOf = b => `${b.player}/${b.id}`;
-const canPlay = b => !b.deleted && b.check && !b.check.problems?.length;
+export const canPlay = b => !b.deleted && b.check && !b.check.problems?.length;
 
 let keys = null; // GitHub's public keys, fetched once for as long as this function stays awake
 const githubKeys = async fresh => keys = !fresh && keys || (await (await fetch(GITHUB + "/.well-known/jwks")).json()).keys;
@@ -42,6 +43,7 @@ async function save(request) {
   const {saved, ladder} = await bodyOf(request, 5_000_000);
   if (saved) await files().setJSON("ladder/saved", saved);
   if (ladder) await files().setJSON("ladder/table", {...ladder, at: Date.now()});
+  await files().setJSON("ladder/checked", {at: Date.now()});
   return answer({});
 }
 export async function job(request, check = checkJob) {
@@ -63,12 +65,13 @@ export async function ladderFor(player, everyone) {
     return {name: name(r.id), against: name(r.against), won: r.won, lost: r.lost, drawn: r.drawn, champion: r === table.rows[0],
       ...(b ? {by: b.by, edited: b.edited, changed: version(b.code) !== r.ver, mine: b.player === player} : {house: true})};
   });
-  const notes = everyone.filter(b => b.player === player && canPlay(b)).flatMap(b => {
+  const notes = everyone.filter(b => b.player === player && !b.deleted).flatMap(b => {
     const n = table.notes[idOf(b)], ranked = table.rows.some(r => r.id === idOf(b));
-    const text = n?.problem ? n.problem : n?.same ? `It plays too much like ${name(n.same)}, which did better. A player gets one place for each style.`
+    const text = !canPlay(b) ? "It can't join until it passes the checks. Edit it on your Bots page to see what's wrong."
+      : n?.problem ? n.problem : n?.same ? `It plays too much like ${name(n.same)}, which did better. A player gets one place for each style.`
       : n?.full ? "Three of your bots did better, and a player gets three places."
       : ranked ? "" : "It's new. It joins at the next update.";
     return text ? [{name: b.name, text}] : [];
   });
-  return {at: table.at, rows, notes};
+  return {at: table.at, checked: (await read("ladder/checked"))?.at, rows, notes};
 }

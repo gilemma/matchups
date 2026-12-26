@@ -1,8 +1,9 @@
-# Plays the ladder's matches at 4:07 am Sydney time, if a bot has changed since last time.
+# Plays the ladder's matches overnight in Sydney, if a bot has changed since last time. GitHub often
+# starts it hours late, so it is set for just after midnight to be done by morning.
 name: Ladder
 on:
   schedule:
-    - cron: "7 4 * * *"
+    - cron: "7 0 * * *"
       timezone: Australia/Sydney
   push:
     branches: [main]

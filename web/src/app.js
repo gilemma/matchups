@@ -167,7 +167,7 @@ function drawBots() {
   $("stock").innerHTML = STOCK.map(b => `<div class="bot"><h3>${b.name}</h3><p>${b.about}</p><div class="opts"><a class="btn" href="#play-${b.id}">Play against it</a><button class="btn alt" data-copy="${b.id}">Start a bot from its code</button></div></div>`).join("");
   $("welcome").hidden = !!mine().length;
   const others = account?.others || [];
-  $("others").innerHTML = others.length ? `<h2 style="margin-top:32px">Other players' bots</h2>` + others.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p style="margin:0">By ${esc(b.by)}. Edited ${when(b.edited)}</p></div>`).join("") : "";
+  $("others").innerHTML = others.length ? `<h2 style="margin-top:32px">Other players' bots</h2>` + others.map(b => `<div class="bot"><h3>${esc(b.name)}</h3><p style="margin:0">By ${esc(b.by)}. Edited ${when(b.edited)}${b.ready ? "" : ". Hasn't passed the checks yet, so it can't join the ladder"}</p></div>`).join("") : "";
   $("where-saved").innerHTML = account ? "Your bots are saved in your account. Other players see their names and when you last edited them, but not their code."
     : "Bots are saved in this browser, on this computer only." + (server ? ` <a href="#account">Sign in</a> to use them anywhere.` : "");
   const n = account ? local().length : 0;
@@ -293,10 +293,10 @@ async function freshLadder() {
 }
 function drawLadder() {
   const l = account.ladder;
-  const how = `<details><summary>How the ladder works</summary><p>Bots play 1,000 games against every other player's bots. The champion is the bot whose closest match went best. Everyone else is placed by their result against the champion.</p><p>Bots by the same player don't count against each other. Each player can have up to three places, one for each style of play.</p><p>The ladder updates at about 4 am Sydney time, if a bot has changed.</p></details>`;
+  const how = `<details><summary>How the ladder works</summary><p>Bots play 1,000 games against every other player's bots. The champion is the bot whose closest match went best. Everyone else is placed by their result against the champion.</p><p>Bots by the same player don't count against each other. Each player can have up to three places, one for each style of play.</p><p>The ladder updates overnight, Sydney time, if a bot has changed.</p></details>`;
   if (!l) { $("ladder").innerHTML = "<p>The first ladder hasn't been played yet. Any bot you save as ready will join it.</p>" + how; return; }
   const score = r => `${r.won} to ${r.lost}${r.drawn ? `, ${r.drawn} drawn` : ""}`;
-  $("ladder").innerHTML = `<p>Updated ${when(l.at)}.</p><ol class="ranks">` + l.rows.map((r, i) => `<li class="bot${r.mine ? " mine" : ""}"><span class="place">${i + 1}</span><div><h3>${esc(r.name)}</h3>
+  $("ladder").innerHTML = `<p>Updated ${when(l.at)}.${l.checked - l.at > 6e4 ? ` Last checked ${when(l.checked)}, and no bots had changed.` : ""}</p><ol class="ranks">` + l.rows.map((r, i) => `<li class="bot${r.mine ? " mine" : ""}"><span class="place">${i + 1}</span><div><h3>${esc(r.name)}</h3>
     <p>${r.house ? "House bot" : `By ${esc(r.by)}. Edited ${when(r.edited)}`}</p><p>${r.champion ? `<b>Champion.</b> Its closest match was ${score(r)} against ${esc(r.against)}.` : `${score(r)} against ${esc(r.against)}`}</p>${r.changed ? `<p class="bad-note">Its script has changed since. The new one plays in the next update.</p>` : ""}</div></li>`).join("") + "</ol>"
     + (l.rows.length ? "" : "<p>Nobody is on the ladder yet.</p>")
     + (l.notes.length ? `<div class="panel"><h2>Your bots that aren't on it</h2>${l.notes.map(n => `<p><b>${esc(n.name)}.</b> ${esc(n.text)}</p>`).join("")}<p style="margin:0;font-size:15px">Only you can see this.</p></div>` : "") + how;
@@ -403,7 +403,7 @@ const DO = [
   [withBot("Improve %", "edit-"), "Copy the prompt, say what to change, and save the new script."],
   [withBot("Test %", "test-"), "Pick an opponent and play 100 games."],
   [() => match?.list.length && !running ? ["Choose a game", "test"] : ["Run a test match first", "tutorial-6"], "Open one of the games worth watching."],
-  [() => account ? ["See the ladder", "ladder"] : server ? ["Sign in to join the ladder", "account"] : ["Back to your bots", "bots"], "Your bot joins at the next update, about 4 am Sydney time."],
+  [() => account ? ["See the ladder", "ladder"] : server ? ["Sign in to join the ladder", "account"] : ["Back to your bots", "bots"], "Your bot joins at the next update, overnight, Sydney time."],
 ];
 function drawTutorial(n) {
   n = STEPS[n - 1] ? n : tour.at; tour.at = n; tour.on = false; save();

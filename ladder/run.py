@@ -1,4 +1,4 @@
-"""Updates the ladder. GitHub runs this at 4 am Sydney time: see .github/workflows/ladder.yml
+"""Updates the ladder. GitHub runs this overnight, Sydney time: see .github/workflows/ladder.yml
 
 It asks the site for every bot, plays only the matches that a new or edited bot needs, and
 sends the site the results. This repository is public and so is everything printed here, so
@@ -146,6 +146,7 @@ def main():
     bots = work["bots"] + house
     state = sorted([b["id"], b["ver"]] for b in bots)
     if work["saved"].get("state") == state:
+        call("save", {"checked": True})
         return print("No bot has changed, so the ladder stands.")
 
     def save(saved, ladder):

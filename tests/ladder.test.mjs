@@ -52,7 +52,11 @@ test("players see the ladder, and notes on their own bots only", async () => {
     rows: [row("ada/rook", "r1", "bo/crow", 700), row("bo/crow", "c1", "ada/rook", 300), row("house/greedy", "g", "ada/rook", 100)]}});
   const {ladder} = await ada("me");
   assert.deepEqual(ladder.rows.map(r => [r.name, r.by, r.won, r.against, r.champion, r.changed]), [["Rook", "Ada", 700, "Crow", true, false], ["Crow", "Bo", 300, "Rook", false, false], ["Greedy", undefined, 100, "Rook", false, undefined]]);
-  assert.match(ladder.notes[0].text, /too much like Rook/); assert.equal(ladder.notes.length, 1);
+  const note = name => ladder.notes.find(n => n.name === name)?.text;
+  assert.match(note("Twin"), /too much like Rook/); assert.match(note("Broken"), /passes the checks/); assert.equal(ladder.notes.length, 2);
+  assert.deepEqual((await bo("me")).others.map(b => [b.name, b.ready]).sort(), [["Broken", false], ["Rook", true], ["Twin", true]]);
+  await job("ladder/save", {checked: true}); const quiet = (await ada("me")).ladder; // a night with no changes
+  assert.equal(quiet.at, ladder.at); assert.ok(quiet.checked >= ladder.checked); assert.deepEqual(quiet.rows, ladder.rows);
   await ada("bot", {id: "rook", edited: bot.edited, name: "Rook", code: "r2", check: ready});
   await bo("bot", {id: "crow", edited: crow.edited, deleted: true});
   const later = await bo("me");

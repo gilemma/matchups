@@ -97,7 +97,7 @@ test("bots are saved, and earlier versions are kept", async () => {
 
 test("other players see a bot's name and edit time, and nothing else", async () => {
   const seen = await friend("me");
-  assert.deepEqual(seen.others, [{name: "Rook", by: "Ada", edited: bot.edited}]); assert.deepEqual(seen.bots, []);
+  assert.deepEqual(seen.others, [{name: "Rook", by: "Ada", edited: bot.edited, ready: true}]); assert.deepEqual(seen.bots, []);
   assert.deepEqual((await friend("versions?id=bot1")).versions, []);
   await friend("bot", {id: "bot1", name: "Mine", code: "theirs"}); // same id, still a separate bot
   assert.equal((await owner("me")).bots[0].code, "two");

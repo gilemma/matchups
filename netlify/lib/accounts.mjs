@@ -13,7 +13,7 @@ import {createHash, randomBytes, scrypt, timingSafeEqual} from "node:crypto";
 import {promisify} from "node:util";
 import {getStore} from "@netlify/blobs";
 import {cancelInvite, invitesBy, openInvite, sendInvite} from "./invites.mjs";
-import {ladderFor} from "./ladder.mjs";
+import {canPlay, ladderFor} from "./ladder.mjs";
 import {forgot, reset, setEmail} from "./reset.mjs";
 
 const DAY = 864e5, SESSION_DAYS = 90, MAX_CODE = 100_000, MAX_BODY = 400_000, MAX_BOTS = 200;
@@ -111,7 +111,7 @@ export async function overview(person) {
   const me = keyOf(person.name), everyone = await under("bots/");
   return {
     player: person.name, email: person.email, bots: everyone.filter(b => b.player === me).sort((a, b) => a.made - b.made),
-    others: everyone.filter(b => b.player !== me && !b.deleted).map(b => ({name: b.name, by: b.by, edited: b.edited})).sort((a, b) => b.edited - a.edited),
+    others: everyone.filter(b => b.player !== me && !b.deleted).map(b => ({name: b.name, by: b.by, edited: b.edited, ready: !!canPlay(b)})).sort((a, b) => b.edited - a.edited),
     ladder: await ladderFor(me, everyone),
     invites: await invitesBy(me),
   };
